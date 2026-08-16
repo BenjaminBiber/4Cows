@@ -107,19 +107,32 @@ namespace BBCowDataLibrary.Migrations
 
             modelBuilder.Entity("BB_Cow.Class.Cow", b =>
                 {
-                    b.Property<string>("EarTagNumber")
+                    b.Property<string>("CowId")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)")
-                        .HasColumnName("Ear_Tag_Number");
+                        .HasColumnName("Cow_ID");
 
                     b.Property<int>("CollarNumber")
                         .HasColumnType("int")
                         .HasColumnName("Collar_Number");
 
+                    b.Property<string>("EarTagNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("Ear_Tag_Number");
+
+                    b.Property<bool>("IsCalv")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("Is_Calv");
+
                     b.Property<bool>("IsGone")
                         .HasColumnType("tinyint(1)");
 
-                    b.HasKey("EarTagNumber");
+                    b.HasKey("CowId");
+
+                    b.HasIndex("EarTagNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Cow_Ear_Tag_Number");
 
                     b.ToTable("Cow");
                 });
