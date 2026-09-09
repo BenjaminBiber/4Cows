@@ -180,6 +180,10 @@ namespace BBCowDataLibrary.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Medicine_ID");
 
+                    b.Property<int?>("TreatmentReasonId")
+                        .HasColumnType("int")
+                        .HasColumnName("Treatment_Reason_ID");
+
                     b.Property<int>("UdderId")
                         .HasColumnType("int")
                         .HasColumnName("COW_QUARTER_ID");
@@ -326,6 +330,10 @@ namespace BBCowDataLibrary.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Medicine_ID");
 
+                    b.Property<int?>("TreatmentReasonId")
+                        .HasColumnType("int")
+                        .HasColumnName("Treatment_Reason_ID");
+
                     b.Property<int>("UdderId")
                         .HasColumnType("int")
                         .HasColumnName("Udder_ID");
@@ -337,6 +345,26 @@ namespace BBCowDataLibrary.Migrations
                     b.HasKey("PlannedCowTreatmentId");
 
                     b.ToTable("Planned_Cow_Treatment");
+                });
+
+            modelBuilder.Entity("BB_Cow.Class.TreatmentReason", b =>
+                {
+                    b.Property<int>("TreatmentReasonId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("Treatment_Reason_ID");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("TreatmentReasonId"));
+
+                    b.Property<string>("TreatmentReasonName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("Treatment_Reason_Name");
+
+                    b.HasKey("TreatmentReasonId");
+
+                    b.ToTable("Treatment_Reason");
                 });
 
             modelBuilder.Entity("BB_Cow.Class.Udder", b =>
