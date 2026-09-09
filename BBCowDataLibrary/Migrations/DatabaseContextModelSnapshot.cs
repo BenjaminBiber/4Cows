@@ -242,10 +242,19 @@ namespace BBCowDataLibrary.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("MedicineId"));
 
+                    b.Property<int?>("DefaultWhereHowId")
+                        .HasColumnType("int")
+                        .HasColumnName("Default_WhereHow_ID");
+
+                    b.Property<string>("DosageUnit")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("Dosage_Unit");
+
                     b.Property<string>("MedicineName")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)")
+                        .HasMaxLength(190)
+                        .HasColumnType("varchar(190)")
                         .HasColumnName("Medicine_Name");
 
                     b.HasKey("MedicineId");
