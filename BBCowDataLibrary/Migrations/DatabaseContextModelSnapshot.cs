@@ -40,6 +40,26 @@ namespace BBCowDataLibrary.Migrations
                     b.ToTable("AppSetting");
                 });
 
+            modelBuilder.Entity("BB_Cow.Class.ClawFinding", b =>
+                {
+                    b.Property<int>("ClawFindingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("Claw_Finding_ID");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ClawFindingId"));
+
+                    b.Property<string>("ClawFindingName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("Claw_Finding_Name");
+
+                    b.HasKey("ClawFindingId");
+
+                    b.ToTable("Claw_Finding");
+                });
+
             modelBuilder.Entity("BB_Cow.Class.ClawTreatment", b =>
                 {
                     b.Property<int>("ClawTreatmentId")
@@ -81,29 +101,21 @@ namespace BBCowDataLibrary.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("Block_RV");
 
-                    b.Property<string>("ClawFindingLH")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("varchar(32)")
-                        .HasColumnName("Claw_Finding_LH");
+                    b.Property<int?>("ClawFindingLHId")
+                        .HasColumnType("int")
+                        .HasColumnName("Claw_Finding_LH_ID");
 
-                    b.Property<string>("ClawFindingLV")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("varchar(32)")
-                        .HasColumnName("Claw_Finding_LV");
+                    b.Property<int?>("ClawFindingLVId")
+                        .HasColumnType("int")
+                        .HasColumnName("Claw_Finding_LV_ID");
 
-                    b.Property<string>("ClawFindingRH")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("varchar(32)")
-                        .HasColumnName("Claw_Finding_RH");
+                    b.Property<int?>("ClawFindingRHId")
+                        .HasColumnType("int")
+                        .HasColumnName("Claw_Finding_RH_ID");
 
-                    b.Property<string>("ClawFindingRV")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("varchar(32)")
-                        .HasColumnName("Claw_Finding_RV");
+                    b.Property<int?>("ClawFindingRVId")
+                        .HasColumnType("int")
+                        .HasColumnName("Claw_Finding_RV_ID");
 
                     b.Property<string>("EarTagNumber")
                         .IsRequired()
