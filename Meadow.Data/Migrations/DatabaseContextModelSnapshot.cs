@@ -117,6 +117,12 @@ namespace Meadow.Data.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Claw_Finding_RV_ID");
 
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("Client_Id");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("ClientId"), "ascii");
+
                     b.Property<string>("EarTagNumber")
                         .IsRequired()
                         .HasColumnType("longtext")
@@ -131,6 +137,10 @@ namespace Meadow.Data.Migrations
                         .HasColumnName("Treatment_Date");
 
                     b.HasKey("ClawTreatmentId");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Claw_Treatment_Client_Id");
 
                     b.ToTable("Claw_Treatment");
                 });
@@ -160,8 +170,9 @@ namespace Meadow.Data.Migrations
 
                     b.HasKey("CowId");
 
-                    b.HasIndex(new[] { "EarTagNumber" }, "IX_Cow_Ear_Tag_Number")
-                        .IsUnique();
+                    b.HasIndex("EarTagNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Cow_Ear_Tag_Number");
 
                     b.ToTable("Cow");
                 });
@@ -178,6 +189,12 @@ namespace Meadow.Data.Migrations
                     b.Property<DateTime>("AdministrationDate")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Administration_Date");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("Client_Id");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("ClientId"), "ascii");
 
                     b.Property<string>("EarTagNumber")
                         .IsRequired()
@@ -205,6 +222,10 @@ namespace Meadow.Data.Migrations
                         .HasColumnName("WhereHow_ID");
 
                     b.HasKey("CowTreatmentId");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Cow_Treatment_Client_Id");
 
                     b.ToTable("Cow_Treatment");
                 });
@@ -299,6 +320,12 @@ namespace Meadow.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("Claw_Finding_RV");
 
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("Client_Id");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("ClientId"), "ascii");
+
                     b.Property<string>("Desciption")
                         .HasColumnType("longtext")
                         .HasColumnName("Desciption");
@@ -313,6 +340,10 @@ namespace Meadow.Data.Migrations
                         .HasColumnName("Treatment_Date");
 
                     b.HasKey("PlannedClawTreatmentId");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Planned_Claw_Treatment_Client_Id");
 
                     b.ToTable("Planned_Claw_Treatment");
                 });
@@ -329,6 +360,12 @@ namespace Meadow.Data.Migrations
                     b.Property<DateTime>("AdministrationDate")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Administration_Date");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("Client_Id");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("ClientId"), "ascii");
 
                     b.Property<string>("EarTagNumber")
                         .IsRequired()
@@ -364,6 +401,10 @@ namespace Meadow.Data.Migrations
                         .HasColumnName("WhereHow_ID");
 
                     b.HasKey("PlannedCowTreatmentId");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Planned_Cow_Treatment_Client_Id");
 
                     b.ToTable("Planned_Cow_Treatment");
                 });
