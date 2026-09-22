@@ -409,6 +409,53 @@ namespace Meadow.Data.Migrations
                     b.ToTable("Planned_Cow_Treatment");
                 });
 
+            modelBuilder.Entity("Meadow.Shared.Models.PushSubscription", b =>
+                {
+                    b.Property<int>("PushSubscriptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("PushSubscription_ID");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("PushSubscriptionId"));
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("Auth");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)")
+                        .HasColumnName("Endpoint");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<string>("Endpoint"), "ascii");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("P256dh");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("UserAgent");
+
+                    b.HasKey("PushSubscriptionId");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PushSubscription_Endpoint");
+
+                    b.ToTable("PushSubscription");
+                });
+
             modelBuilder.Entity("Meadow.Shared.Models.TreatmentReason", b =>
                 {
                     b.Property<int>("TreatmentReasonId")
