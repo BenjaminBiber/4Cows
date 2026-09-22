@@ -409,6 +409,21 @@ namespace Meadow.Data.Migrations
                     b.ToTable("Planned_Cow_Treatment");
                 });
 
+            modelBuilder.Entity("Meadow.Shared.Models.PushReminderLog", b =>
+                {
+                    b.Property<int>("ClawTreatmentId")
+                        .HasColumnType("int")
+                        .HasColumnName("Claw_Treatment_ID");
+
+                    b.Property<DateTime>("SentOn")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("SentOn");
+
+                    b.HasKey("ClawTreatmentId");
+
+                    b.ToTable("PushReminderLog");
+                });
+
             modelBuilder.Entity("Meadow.Shared.Models.PushSubscription", b =>
                 {
                     b.Property<int>("PushSubscriptionId")
