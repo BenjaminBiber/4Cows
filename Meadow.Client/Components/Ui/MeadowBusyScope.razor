@@ -1,0 +1,19 @@
+@*
+    Ein gemeinsamer Wartezustand fuer eine Gruppe von Buttons AUSSERHALB eines
+    Dialogs (im Dialog macht das MeadowDialog selbst). Laeuft die Aktion eines
+    Buttons darin, sind alle anderen gesperrt.
+
+    Nur dort einsetzen, wo zwei Aktionen sich wirklich in die Quere kommen:
+    die KPI-Tabelle (Hoch/Runter schreibt die Position ALLER KPIs neu) und die
+    Verbaende-Tabelle (Sammel- und Einzel-Entfernen). Sonst sperrt nur der
+    geklickte Button.
+*@
+<CascadingValue Value="_busy" IsFixed="true">
+    @ChildContent
+</CascadingValue>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly MeadowBusy _busy = new();
+}
