@@ -103,4 +103,21 @@ public class BandageOverdueRuleTests
 
         Assert.True(t.IsBandageOverdue(ReminderDays, nowEvening));
     }
+
+    [Theory]
+    [InlineData(13, false)]
+    [InlineData(14, true)]
+    [InlineData(40, true)]
+    public void The_shared_rule_counts_from_the_treatment_day(int daysAgo, bool expected)
+    {
+        Assert.Equal(
+            expected,
+            ClawTreatmentExtensions.BandageIsOverdue(Today.AddDays(-daysAgo), false, ReminderDays, Today));
+    }
+
+    [Fact]
+    public void The_shared_rule_never_flags_a_removed_bandage()
+    {
+        Assert.False(ClawTreatmentExtensions.BandageIsOverdue(Today.AddDays(-100), true, ReminderDays, Today));
+    }
 }

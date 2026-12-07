@@ -69,7 +69,10 @@ public enum KpiGroupBy
     // Appended rather than inserted. The values persist as strings, so order does not matter to the
     // data - but a diff that renumbers four members to add one is a diff nobody can read.
     Reason,
-    WhereHow
+    WhereHow,
+
+    /// <summary>Welche Klaue (LV/RV/LH/RH). Bisher nur von der Quelle "Verbaende" angeboten.</summary>
+    ClawPosition
 }
 
 /// <summary>

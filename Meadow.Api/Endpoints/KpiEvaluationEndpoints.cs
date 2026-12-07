@@ -107,6 +107,7 @@ public static class KpiEvaluationEndpoints
             IPCowTreatmentService plannedCow,
             IPClawTreatmentService plannedClaw,
             ITreatmentReasonService reasons,
+            ISettingsService settings,
             bool? addButton) =>
         {
             // Ohne diese zehn Zeilen liefert JEDE Builder-Kennzahl eine voellig
@@ -134,7 +135,11 @@ public static class KpiEvaluationEndpoints
                 // Zehnter Dienst, seit der Behandlungsgrund ein KPI-Filter ist. Ohne ihn traegt
                 // jede Kuh-Behandlung hier den Sammelwert "Ohne Grund", und eine Kachel, die auf
                 // "Mastitis" filtert, zeigte still 0.
-                reasons.GetAllDataAsync());
+                reasons.GetAllDataAsync(),
+                // Elfter Dienst, seit die Quelle "Verbaende" ueberfaellig markiert. Kalt liefert
+                // er die Vorgabe 14 statt der eingestellten Grenze - die Kachel "Ueberfaellige
+                // Verbaende" zeigte dann still eine andere Zahl als die Seite.
+                settings.GetAllDataAsync());
 
             return Results.Ok(await kpis.GetDashboardAsync(addButton ?? true));
         }).WithName("KpiDashboard");
