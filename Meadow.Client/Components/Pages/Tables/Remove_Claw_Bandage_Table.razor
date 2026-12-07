@@ -64,77 +64,81 @@
     </Right>
 </MeadowToolbar>
 
-@* Erscheint erst mit der ersten Auswahl - eine dauerhaft leere Leiste
-   waere nur eine Zeile Luft ueber jeder Tabelle. *@
-@if (_selected.Count > 0)
-{
-    <div class="mw-selbar">
-        @* role="status" auf die Zaehlzeile, nie auf die ganze Leiste: eine
-           Live-Region um die Knoepfe herum liest bei jedem Haken auch deren
-           Beschriftungen mit vor. Gleiche Regel wie bei .mw-cards-more. *@
-        <span class="mw-selbar__count" role="status">
-            <strong>@SelectionText</strong>
-            @if (HiddenSelectedCount > 0)
-            {
-                <span class="mw-selbar__hint">, @HiddenSelectedCount davon ausgeblendet</span>
-            }
-        </span>
-        <div class="mw-selbar__actions">
-            @* Bei komplett weggefilterter Liste bliebe sonst ein
-               "Alle 0 auswählen" stehen, das nichts tut. *@
-            @if (SelectableRows.Any() && !AllFilteredSelected)
-            {
+@* Ein Wartezustand fuer Sammel- und Einzel-Entfernen: solange einer laeuft,
+   kann der andere denselben Verband nicht ein zweites Mal entfernen. *@
+<MeadowBusyScope>
+    @* Erscheint erst mit der ersten Auswahl - eine dauerhaft leere Leiste
+       waere nur eine Zeile Luft ueber jeder Tabelle. *@
+    @if (_selected.Count > 0)
+    {
+        <div class="mw-selbar">
+            @* role="status" auf die Zaehlzeile, nie auf die ganze Leiste: eine
+               Live-Region um die Knoepfe herum liest bei jedem Haken auch deren
+               Beschriftungen mit vor. Gleiche Regel wie bei .mw-cards-more. *@
+            <span class="mw-selbar__count" role="status">
+                <strong>@SelectionText</strong>
+                @if (HiddenSelectedCount > 0)
+                {
+                    <span class="mw-selbar__hint">, @HiddenSelectedCount davon ausgeblendet</span>
+                }
+            </span>
+            <div class="mw-selbar__actions">
+                @* Bei komplett weggefilterter Liste bliebe sonst ein
+                   "Alle 0 auswählen" stehen, das nichts tut. *@
+                @if (SelectableRows.Any() && !AllFilteredSelected)
+                {
+                    <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
+                            @onclick="SelectAllFiltered">Alle @SelectableRows.Count() auswählen</button>
+                }
                 <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
-                        @onclick="SelectAllFiltered">Alle @SelectableRows.Count() auswählen</button>
-            }
-            <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
-                    @onclick="ClearSelection">Auswahl aufheben</button>
-            <button type="button" class="mw-btn mw-btn--danger mw-btn--sm"
-                    @onclick="RemoveSelected">Verbände entfernen</button>
+                        @onclick="ClearSelection">Auswahl aufheben</button>
+                <MeadowButton Variant="MeadowButtonVariant.Danger" Size="MeadowButtonSize.Small"
+                              OnClick="RemoveSelected">Verbände entfernen</MeadowButton>
+            </div>
         </div>
-    </div>
-}
+    }
 
-<MeadowTable TItem="BandagedClaw" Items="_rows" Columns="_columns"
-             IsLoading="@(!_loaded)"
-             RowKey="@(r => r.Key)"
-             RowClass="SelectedRowClass"
-             DefaultSortTitle="Tage" DefaultSortDescending="true"
-             PagerLabel="Verbände pro Seite"
-             MoreLabel="Weitere Verbände laden"
-             EmptyText="@EmptyText">
-    <MobileCard Context="row">
-        <div class="@(IsSelected(row) ? "mw-row-card mw-row-card--selected" : "mw-row-card")">
-            <div class="mw-row-card__top">
-                @* Nur der Titel ist der Link - die Karte traegt darunter
-                   Aktionsknoepfe, ein Knopf in einem Link waere ungueltiges
-                   Markup. *@
-                @if (!row.IsRemoved)
-                {
-                    <input type="checkbox" class="mw-row-check" checked="@IsSelected(row)"
-                           @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
-                }
-                <a class="mw-row-card__title mw-cell-link"
-                   href="@MeadowRoutes.CowDetailFor(row.CowId)">Nr. @Collar(row)</a>
-                @DaysCell(row)
+    <MeadowTable TItem="BandagedClaw" Items="_rows" Columns="_columns"
+                 IsLoading="@(!_loaded)"
+                 RowKey="@(r => r.Key)"
+                 RowClass="SelectedRowClass"
+                 DefaultSortTitle="Tage" DefaultSortDescending="true"
+                 PagerLabel="Verbände pro Seite"
+                 MoreLabel="Weitere Verbände laden"
+                 EmptyText="@EmptyText">
+        <MobileCard Context="row">
+            <div class="@(IsSelected(row) ? "mw-row-card mw-row-card--selected" : "mw-row-card")">
+                <div class="mw-row-card__top">
+                    @* Nur der Titel ist der Link - die Karte traegt darunter
+                       Aktionsknoepfe, ein Knopf in einem Link waere ungueltiges
+                       Markup. *@
+                    @if (!row.IsRemoved)
+                    {
+                        <input type="checkbox" class="mw-row-check" checked="@IsSelected(row)"
+                               @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
+                    }
+                    <a class="mw-row-card__title mw-cell-link"
+                       href="@MeadowRoutes.CowDetailFor(row.CowId)">Nr. @Collar(row)</a>
+                    @DaysCell(row)
+                </div>
+                <span class="mw-row-card__code">@EarTag(row)</span>
+                <div class="mw-row-card__meta">
+                    <span>@row.HoofText</span>
+                    <span>seit @row.Since.ToString("dd.MM.yyyy")</span>
+                </div>
+                <div class="mw-row-card__actions">
+                    <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
+                            @onclick="() => OpenTreatment(row)">Öffnen</button>
+                    @if (!row.IsRemoved)
+                    {
+                        <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                                      OnClick="() => RemoveBandage(row)">Entfernen</MeadowButton>
+                    }
+                </div>
             </div>
-            <span class="mw-row-card__code">@EarTag(row)</span>
-            <div class="mw-row-card__meta">
-                <span>@row.HoofText</span>
-                <span>seit @row.Since.ToString("dd.MM.yyyy")</span>
-            </div>
-            <div class="mw-row-card__actions">
-                <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
-                        @onclick="() => OpenTreatment(row)">Öffnen</button>
-                @if (!row.IsRemoved)
-                {
-                    <button type="button" class="mw-btn mw-btn--primary mw-btn--sm"
-                            @onclick="() => RemoveBandage(row)">Entfernen</button>
-                }
-            </div>
-        </div>
-    </MobileCard>
-</MeadowTable>
+        </MobileCard>
+    </MeadowTable>
+</MeadowBusyScope>
 
 @code {
     // Eine Zeile pro bandagierter Klaue. Die Datenbank kennt nur ein
@@ -300,8 +304,8 @@
                             @onclick="() => OpenTreatment(row)">Behandlung öffnen</button>
                     @if (!row.IsRemoved)
                     {
-                        <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                                @onclick="() => RemoveBandage(row)">Entfernen</button>
+                        <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                                      OnClick="() => RemoveBandage(row)">Entfernen</MeadowButton>
                     }
                 </text>
         }

@@ -1,0 +1,33 @@
+@inherits MeadowBusyButtonBase
+@*
+    .mw-btn mit Wartezustand: gesperrt, solange OnClick laeuft, nach 300 ms
+    Spinner statt Beschriftung. Fuer jeden Button, der die API aufruft -
+    und fuer die Abbrechen-Knoepfe daneben, damit sie im selben Dialog
+    mitsperren. Reine Oeffner duerfen rohe <button class="mw-btn"> bleiben.
+*@
+<button type="button" class="@CssClass" title="@Title" disabled="@IsDisabled"
+        aria-busy="@AriaBusy" @onclick="HandleClick">
+    <span class="mw-busy__content">
+        @if (Icon is { } icon)
+        {
+            <MeadowIcon Name="icon" Size="@IconSize" />
+        }
+        @ChildContent
+    </span>
+    @if (IsSpinning)
+    {
+        <span class="mw-busy__ring" aria-hidden="true"></span>
+    }
+</button>
+
+@code {
+    [Parameter] public MeadowButtonVariant Variant { get; set; } = MeadowButtonVariant.Default;
+    [Parameter] public MeadowButtonSize Size { get; set; } = MeadowButtonSize.Normal;
+    [Parameter] public MeadowIconName? Icon { get; set; }
+    [Parameter] public int IconSize { get; set; } = 20;
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string CssClass => MeadowButtonClasses.For(Variant, Size, Class, IsSpinning);
+}

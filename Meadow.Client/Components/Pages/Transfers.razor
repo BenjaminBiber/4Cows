@@ -65,14 +65,18 @@
                 @if (gescheitert)
                 {
                     <div class="mw-transfer__actions">
-                        <button type="button" class="mw-btn mw-btn--primary"
-                                @onclick="@(() => WiederholenAsync(entry.Seq))">
-                            Erneut versuchen
-                        </button>
-                        <button type="button" class="mw-btn mw-btn--plain"
-                                @onclick="@(() => VerwerfenAsync(entry.Seq))">
-                            Verwerfen
-                        </button>
+                        @* Ein Wartezustand je Eintrag: nicht gleichzeitig
+                           wiederholen und verwerfen. *@
+                        <MeadowBusyScope>
+                            <MeadowButton Variant="MeadowButtonVariant.Primary"
+                                          OnClick="@(() => WiederholenAsync(entry.Seq))">
+                                Erneut versuchen
+                            </MeadowButton>
+                            <MeadowButton Variant="MeadowButtonVariant.Plain"
+                                          OnClick="@(() => VerwerfenAsync(entry.Seq))">
+                                Verwerfen
+                            </MeadowButton>
+                        </MeadowBusyScope>
                     </div>
                 }
             </article>

@@ -2206,9 +2206,52 @@ a.mw-icon-btn { text-decoration: none; }
   transition: filter var(--mw-t);
 }
 .mw-tiny-btn--danger { background: var(--mw-neg-bg); color: var(--mw-danger); }
+.mw-tiny-btn:disabled { opacity: .45; cursor: default; }
 @media (hover: hover) {
-  .mw-tiny-btn:hover { filter: brightness(.95); }
+  .mw-tiny-btn:not(:disabled):hover { filter: brightness(.95); }
 }
+
+/* ── Wartezustand (MeadowButton, MeadowIconButton) ──────────────
+   Der Button ist ab dem Klick gesperrt; sichtbar wird der Ring erst
+   nach 300 ms. Eine schnelle API zeigt also nichts - dieselbe Haltung
+   wie der verzoegerte Splash-Ring in meadow-base.css: ein Aufblitzen
+   liest sich als Fehler.
+
+   Der Inhalt bleibt im Fluss und wird nur unsichtbar, damit der
+   Button seine Breite behaelt. Der ausloesende Button behaelt seine
+   Farbe (er arbeitet, er ist nicht "nicht verfuegbar"); die
+   mitgesperrten Nachbarn sehen aus wie jeder disabled-Button.
+
+   Bewegung reduzieren: die globale Regel in meadow-tokens.css haelt
+   die Drehung an, der Ring steht dann still. Die Verzoegerung bleibt,
+   weil jene Regel animation-delay nicht anfasst. */
+.mw-busy__content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+}
+.is-busy { position: relative; cursor: progress; }
+.is-busy > .mw-busy__content { animation: mwBusyHide 0s linear .3s forwards; }
+.mw-busy__ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+  animation: mwBusyShow 0s linear .3s forwards, mwBusySpin .7s linear .3s infinite;
+}
+.mw-tiny-btn .mw-busy__ring { width: 14px; height: 14px; }
+.mw-btn.is-busy:disabled,
+.mw-tiny-btn.is-busy:disabled { opacity: 1; cursor: progress; }
+
+@keyframes mwBusyHide { to { visibility: hidden; } }
+@keyframes mwBusyShow { to { opacity: 1; } }
+@keyframes mwBusySpin { to { transform: rotate(360deg); } }
 
 /* ============================================================
    MOBILE KARTENLISTE   (st.mCard / st.mFilterWrap / st.mSearchWrap)

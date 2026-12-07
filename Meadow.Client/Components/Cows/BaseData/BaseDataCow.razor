@@ -137,7 +137,7 @@
                     @if (cow.IsCalv)
                     {
                         <MeadowIconButton Icon="MeadowIconName.Edit" Title="Ohrenmarke zuweisen"
-                                          OnClick="() => OpenAssignEarTagDialog(cow)" />
+                                          ShowSpinner="false" OnClick="() => OpenAssignEarTagDialog(cow)" />
                     }
                     @if (!cow.IsGone)
                     {
