@@ -20,39 +20,48 @@
     verschwindet ohnehin per CSS - nachgeprueft im DOM: genau ein Panel,
     .mud-dialog-title mit display:none.
 *@
+@implements IDisposable
 <MudDialog Class="@CssClass" ContentClass="mw-dlg-content">
     <DialogContent>
-        <div class="mw-dlg-shell" role="dialog" aria-modal="true" aria-labelledby="@_titleId"
-             tabindex="-1" @ref="_root" @onkeydown="OnKeyDown">
+        @* Ein Wartezustand fuer den ganzen Dialog: jeder MeadowButton und
+           MeadowIconButton darin - Fuss UND Inhalt - teilt ihn. Speichert einer,
+           sind alle gesperrt. *@
+        <CascadingValue Value="_busy" IsFixed="true">
+            <div class="mw-dlg-shell" role="dialog" aria-modal="true" aria-labelledby="@_titleId"
+                 aria-busy="@(_busy.IsBusy ? "true" : null)"
+                 tabindex="-1" @ref="_root" @onkeydown="OnKeyDown">
 
-            @* Nur mobil sichtbar (Bottom-Sheet-Griff) *@
-            <div class="mw-sheet-grab" aria-hidden="true"></div>
+                @* Nur mobil sichtbar (Bottom-Sheet-Griff) *@
+                <div class="mw-sheet-grab" aria-hidden="true"></div>
 
-            <div class="mw-dlg-head">
-                <span class="mw-dlg-title" id="@_titleId">@(TitleContent ?? DefaultTitle)</span>
-                @if (ShowClose)
+                <div class="mw-dlg-head">
+                    <span class="mw-dlg-title" id="@_titleId">@(TitleContent ?? DefaultTitle)</span>
+                    @if (ShowClose)
+                    {
+                        <button type="button" class="mw-dlg-close" title="Schließen"
+                                aria-label="Schließen" disabled="@_busy.IsBusy" @onclick="CloseAsync">
+                            <MeadowIcon Name="MeadowIconName.Close" Size="18" />
+                        </button>
+                    }
+                </div>
+
+                @if (Meta is not null)
                 {
-                    <button type="button" class="mw-dlg-close" title="Schließen"
-                            aria-label="Schließen" @onclick="CloseAsync">
-                        <MeadowIcon Name="MeadowIconName.Close" Size="18" />
-                    </button>
+                    <div class="mw-dlg-meta" inert="@_busy.IsBusy">@Meta</div>
+                }
+
+                @* inert: Felder, Picker und Selects sind waehrend des Speicherns
+                   nicht bedienbar - auch nicht per Tastatur. *@
+                <div class="@BodyCssClass" inert="@_busy.IsBusy">
+                    @ChildContent
+                </div>
+
+                @if (Footer is not null)
+                {
+                    <div class="mw-dlg-footer">@Footer</div>
                 }
             </div>
-
-            @if (Meta is not null)
-            {
-                <div class="mw-dlg-meta">@Meta</div>
-            }
-
-            <div class="@BodyCssClass">
-                @ChildContent
-            </div>
-
-            @if (Footer is not null)
-            {
-                <div class="mw-dlg-footer">@Footer</div>
-            }
-        </div>
+        </CascadingValue>
     </DialogContent>
 </MudDialog>
 
@@ -78,6 +87,67 @@
 
     private readonly string _titleId = $"mw-dlg-{Guid.NewGuid():N}";
     private ElementReference _root;
+    private readonly MeadowBusy _busy = new();
+
+    /// <summary>
+    /// Die Optionen von vor dem Speichern. Waehrend _busy laeuft, stehen in der
+    /// Instanz die gesperrten (MeadowDialogLock) - danach kommen diese zurueck.
+    /// </summary>
+    private DialogOptions? _unlockedOptions;
+
+    private bool _focusAfterRender;
+    private bool _disposed;
+
+    protected override void OnInitialized() => _busy.Changed += OnBusyChanged;
+
+    /// <summary>
+    /// Start und Ende einer Aktion: Optionen sperren bzw. zurueckgeben und die
+    /// ShouldRender-Bremse fuer genau diesen einen Render loesen (inert, X,
+    /// aria-busy). Der Render zeichnet auch @ChildContent neu; das ist hier
+    /// unschaedlich, weil der Klick auf den Button das Feld vorher verlassen
+    /// hat und sein change schon gebunden ist.
+    ///
+    /// Nach einem erfolgreichen Speichern ist der Dialog meist schon zu, bevor
+    /// das Ende hier ankommt - dann passiert nichts mehr.
+    /// </summary>
+    private void OnBusyChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_busy.IsBusy)
+        {
+            if (Instance is not null)
+            {
+                _unlockedOptions = Instance.Options;
+                Instance.SetOptions(MeadowDialogLock.Lock(_unlockedOptions));
+            }
+        }
+        else
+        {
+            if (Instance is not null && _unlockedOptions is not null)
+            {
+                Instance.SetOptions(_unlockedOptions);
+            }
+
+            _unlockedOptions = null;
+
+            // inert und disabled haben dem geklickten Element den Fokus
+            // genommen. Ohne Fokus im Dialog erreicht Escape OnKeyDown nicht.
+            _focusAfterRender = true;
+        }
+
+        _renderRequested = true;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _busy.Changed -= OnBusyChanged;
+    }
 
     /// <summary>
     /// Ob der naechste Render durchgelassen wird. Gesetzt wird das Flag nur von
@@ -138,24 +208,29 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender && !_focusAfterRender)
         {
-            // MudDialog brachte DefaultFocus mit; das ersetzt der
-            // tabindex="-1"-Wurzelknoten.
-            try
-            {
-                await _root.FocusAsync();
-            }
-            catch (Exception)
-            {
-                // Element schon weg (Dialog sofort geschlossen) - unkritisch.
-            }
+            return;
+        }
+
+        _focusAfterRender = false;
+
+        // MudDialog brachte DefaultFocus mit; das ersetzt der
+        // tabindex="-1"-Wurzelknoten. Nach einer Aktion kommt der Fokus
+        // hierher zurueck.
+        try
+        {
+            await _root.FocusAsync();
+        }
+        catch (Exception)
+        {
+            // Element schon weg (Dialog sofort geschlossen) - unkritisch.
         }
     }
 
     private async Task OnKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key != "Escape")
+        if (e.Key != "Escape" || _busy.IsBusy)
         {
             return;
         }
@@ -180,6 +255,11 @@
 
     private async Task CloseAsync()
     {
+        if (_busy.IsBusy)
+        {
+            return;
+        }
+
         if (OnClose.HasDelegate)
         {
             await OnClose.InvokeAsync();

@@ -1,18 +1,26 @@
-@* st.tinyBtn / st.tinyBtnDanger — die Icon-Aktionen in Tabellenzeilen. *@
+@inherits MeadowBusyButtonBase
+@* st.tinyBtn / st.tinyBtnDanger — die Icon-Aktionen in Tabellenzeilen.
+   Wartet auf OnClick (MeadowBusyButtonBase): gesperrt, solange er laeuft,
+   nach 300 ms Spinner statt Icon. Reine Oeffner setzen ShowSpinner="false". *@
 <button type="button" class="@CssClass" title="@Title" aria-label="@Title"
-        disabled="@Disabled" @onclick="OnClick">
-    <MeadowIcon Name="Icon" Size="@Size" />
+        disabled="@IsDisabled" aria-busy="@AriaBusy" @onclick="HandleClick">
+    <span class="mw-busy__content"><MeadowIcon Name="Icon" Size="@Size" /></span>
+    @if (IsSpinning)
+    {
+        <span class="mw-busy__ring" aria-hidden="true"></span>
+    }
 </button>
 
 @code {
     [Parameter, EditorRequired] public MeadowIconName Icon { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public bool Danger { get; set; }
-    [Parameter] public bool Disabled { get; set; }
     [Parameter] public int Size { get; set; } = 15;
     [Parameter] public string? Class { get; set; }
-    [Parameter] public EventCallback OnClick { get; set; }
 
-    private string CssClass =>
-        $"mw-tiny-btn {(Danger ? "mw-tiny-btn--danger" : "")} {Class}".Replace("  ", " ").Trim();
+    private string CssClass => MeadowButtonClasses.Join(
+        "mw-tiny-btn",
+        Danger ? "mw-tiny-btn--danger" : null,
+        Class,
+        IsSpinning ? "is-busy" : null);
 }
