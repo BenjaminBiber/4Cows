@@ -115,7 +115,7 @@
             Template = row =>
                 @<text>
                     <MeadowIconButton Icon="MeadowIconName.Edit" Title="Behandlungsgrund ändern"
-                                      OnClick="() => OpenEditDialog(row)" />
+                                      ShowSpinner="false" OnClick="() => OpenEditDialog(row)" />
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="@DeleteTitle(row)"
                                       Danger="true" Disabled="@(row.UsageCount is not 0)"
                                       OnClick="() => Delete(row)" />
