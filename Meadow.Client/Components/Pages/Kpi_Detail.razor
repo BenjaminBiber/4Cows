@@ -182,7 +182,7 @@ else
 
         if (_kpi is null)
         {
-            Layout.SetPageHeading(null);
+            Layout.ClearPageHeading(this);
             return;
         }
 
@@ -190,6 +190,7 @@ else
         // Dashboard - dasselbe Muster wie die Kuh-Seite, die dort Halsbandnummer und Ohrmarke
         // zeigt. Die Seite selbst wiederholt den Titel damit nicht.
         Layout.SetPageHeading(
+            this,
             _kpi.Title,
             KpiDefinitionSummary.Describe(_kpi),
             backHref: MeadowRoutes.Dashboard);
@@ -404,6 +405,6 @@ else
         Changes.Changed -= OnDataChanged;
         Theme.Changed -= OnThemeChanged;
         // Sonst traegt die naechste Seite noch den Namen dieser Kennzahl im Kopf.
-        Layout.SetPageHeading(null);
+        Layout.ClearPageHeading(this);
     }
 }
