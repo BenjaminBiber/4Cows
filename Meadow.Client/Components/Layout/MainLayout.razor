@@ -76,10 +76,10 @@
     /// Route.
     ///
     /// Bewusst eine Eigenschaft und kein in ReadRoute berechnetes Feld. Die
-    /// Kuh-Seite ruft SetPageHeading beim Aufbauen ihrer Daten auf, also NACH
-    /// ReadRoute; ein Feld haette den alten Wert dann schon uebernommen, und
-    /// das StateHasChanged aus dem Changed-Ereignis rendere ihn nur noch
-    /// einmal.
+    /// Kuh-Seite ruft SetPageHeading beim Aufbauen ihrer Daten auf - je nach
+    /// Cache vor oder nach ReadRoute; ein Feld haette dann einen veralteten
+    /// Wert uebernommen, und das StateHasChanged aus dem Changed-Ereignis
+    /// rendere ihn nur noch einmal.
     /// </summary>
     private string Title => Layout.PageTitleOverride ?? _routeTitle;
 
@@ -115,11 +115,12 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        // VOR ReadRoute: sonst traegt die neue Seite fuer einen Moment den
-        // Titel der alten - und auf einer Nicht-Kuh-Seite stuende sonst noch
-        // die Ohrmarke des zuletzt geoeffneten Tiers im Kopf. Die Kuh-Seite
-        // setzt ihren Kopf gleich danach wieder.
-        Layout.SetPageHeading(null);
+        // Den Seitenkopf (Titel, Ohrmarke) raeumt hier bewusst NIEMAND weg.
+        // Dieser Handler laeuft NACH dem des Routers, und der hat die neue
+        // Seite schon gerendert - bei warmen Caches samt ihrem Kopf. Ein
+        // "Kopf leeren" an dieser Stelle loeschte also genau den: mobil stand
+        // auf der Kuh-Seite dann nur "Kuh". Wegraeumen tut die Seite, der der
+        // Kopf gehoert, in ihrem Dispose (LayoutState.ClearPageHeading).
         ReadRoute();
         // Jede Navigation schliesst Drawer und Mobile-Menues (Prototyp: go()).
         Layout.CloseAll();

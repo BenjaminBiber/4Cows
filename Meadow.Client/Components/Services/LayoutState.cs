@@ -25,9 +25,9 @@ public sealed class LayoutState
     /// aus MeadowRoutes.TitleFor.
     ///
     /// Nur die Kuh-Seite braucht das: ihre Route traegt eine Cow_ID, und
-    /// "Kuh 142" laesst sich aus einer Route nicht ableiten. MainLayout
-    /// loescht den Wert bei jeder Navigation, damit er nicht auf der naechsten
-    /// Seite stehen bleibt.
+    /// "Kuh 142" laesst sich aus einer Route nicht ableiten. Die Seite, die den
+    /// Wert gesetzt hat, raeumt ihn in ihrem Dispose wieder weg, damit er nicht
+    /// auf der naechsten Seite stehen bleibt (siehe ClearPageHeading).
     /// </summary>
     public string? PageTitleOverride { get; private set; }
 
@@ -55,15 +55,58 @@ public sealed class LayoutState
     public event Action? Changed;
 
     /// <summary>
+    /// Die Seite, die den Kopf zuletzt gesetzt hat - nur sie darf ihn wieder
+    /// wegraeumen.
+    ///
+    /// Ohne Besitzer stand mobil auf der Kuh-Seite oft nur "Kuh", ohne
+    /// Halsbandnummer und Ohrmarke. Betritt man eine Seite ueber einen Link,
+    /// rendert Blazor sie noch INNERHALB der Navigationsmeldung, und bei warmen
+    /// Caches setzt sie ihren Kopf sofort - bevor MainLayout seinen
+    /// Navigations-Handler ausfuehrt und bevor die alte Seite entsorgt wird.
+    /// Ein pauschales "Kopf leeren" an einer dieser beiden Stellen loeschte den
+    /// Kopf der NEUEN Seite.
+    /// </summary>
+    private object? _headingOwner;
+
+    /// <summary>
     /// Setzt Titel, Ohrmarke und Statusmarken in einem Zug - und meldet auch
     /// nur EINE Aenderung. Drei Setter hiessen drei Ereignisse und damit drei
     /// Renderdurchlaeufe des Layouts fuer denselben Seitenwechsel.
     /// </summary>
+    /// <param name="owner">Die Seite, der der Kopf gehoert - in der Regel <c>this</c>.</param>
     public void SetPageHeading(
+        object owner,
         string? title,
         string? subtitle = null,
         IReadOnlyList<PageTag>? tags = null,
         string? backHref = null)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        // VOR dem Wertvergleich: oeffnet man dieselbe Kuh in einer neuen
+        // Instanz der Seite, ist der Kopf gleich, gehoert aber ab jetzt der
+        // neuen - sonst raeumte das Dispose der alten ihn weg.
+        _headingOwner = owner;
+        Apply(title, subtitle, tags, backHref);
+    }
+
+    /// <summary>
+    /// Raeumt den Kopf weg - aber nur, wenn er noch <paramref name="owner"/>
+    /// gehoert. Hat inzwischen eine andere Seite ihren eigenen gesetzt, bleibt
+    /// der stehen.
+    /// </summary>
+    public void ClearPageHeading(object owner)
+    {
+        if (!ReferenceEquals(_headingOwner, owner))
+        {
+            return;
+        }
+
+        _headingOwner = null;
+        Apply(null, null, null, null);
+    }
+
+    private void Apply(string? title, string? subtitle, IReadOnlyList<PageTag>? tags, string? backHref)
     {
         tags ??= Array.Empty<PageTag>();
 

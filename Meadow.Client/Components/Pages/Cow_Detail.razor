@@ -372,23 +372,19 @@ else
             Rebuild();
         }
 
-        // MainLayout loescht den Seitenkopf bei JEDER Navigation, und ein
-        // Laschenwechsel ist eine: /Kuh/X?tab=kuh -> ?tab=klauen kommt hier
-        // an, faellt am Waechter oben durch und liesse den Kopf sonst als
-        // blosses "Kuh" ohne Nummer und Ohrmarke zurueck.
-        //
-        // Rebuild setzt denselben Kopf noch einmal - das muss es, weil eine
-        // Aenderung in der Basisdatenpflege gar nicht hier vorbeikommt. Der
-        // zweite Aufruf kostet nichts: SetPageHeading meldet nur, wenn sich
-        // wirklich etwas geaendert hat.
-        Layout.SetPageHeading(HeaderTitle, HeaderEarTag, HeaderTags, MeadowRoutes.Cows);
+        // Ein Laschenwechsel (/Kuh/X?tab=kuh -> ?tab=klauen) faellt am
+        // Waechter oben durch und setzt den Kopf NICHT neu - muss er auch
+        // nicht: niemand ausser dieser Seite raeumt ihn weg (siehe Dispose).
     }
 
     public void Dispose()
     {
         Changes.Changed -= OnDataChanged;
         Theme.Changed -= OnThemeChanged;
-        Layout.SetPageHeading(null);
+        // Nur den EIGENEN Kopf: die naechste Seite hat ihren beim Rendern
+        // womoeglich schon gesetzt, und der Renderer entsorgt diese hier erst
+        // danach.
+        Layout.ClearPageHeading(this);
     }
 
     /// <summary>
@@ -440,7 +436,7 @@ else
         // Wer das Tier ist, steht im Kopf der Anwendung und nicht auf der
         // Seite. LayoutState meldet nur, wenn sich wirklich etwas geaendert
         // hat - der Aufruf bei jedem Neuaufbau kostet also nichts.
-        Layout.SetPageHeading(HeaderTitle, HeaderEarTag, HeaderTags, MeadowRoutes.Cows);
+        Layout.SetPageHeading(this, HeaderTitle, HeaderEarTag, HeaderTags, MeadowRoutes.Cows);
 
         MarkChartDirty();
     }
