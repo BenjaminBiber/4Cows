@@ -337,6 +337,81 @@ public sealed class ClawTableFilter
 }
 
 /// <summary>
+/// Suchtext und Filter der Verbaende-Seite (/Verband_Daten). Die Gruppen sind genau die der
+/// KPI-Quelle "Verbaende" - ein Drill-down legt sie ueber KpiDrillDown.ApplyTo hierher.
+/// </summary>
+public sealed class BandageTableFilter
+{
+    public string Search { get; set; } = "";
+
+    /// <summary>
+    /// Vorgabe "Offen": die Seite war immer die Arbeitsliste offener Verbaende. "Alle" zeigt auch
+    /// entfernte - die kommen nur ueber den Filter oder eine KPI-Kachel herein.
+    /// </summary>
+    public string Status { get; set; } = KpiFlags.BandageOpen;
+
+    /// <summary>Alle / Ueberfaellig / Nicht ueberfaellig. Der Chip "Nur ueberfaellig" schaltet
+    /// zwischen Alle und Ueberfaellig.</summary>
+    public string Overdue { get; set; } = FlagStates.Any;
+
+    /// <summary>Klauen (LV/RV/LH/RH). Leer heisst "Alle", ODER innerhalb der Gruppe.</summary>
+    public HashSet<string> Positions { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Befund an der bandagierten Klaue. Gleichheit auf dem Namen.</summary>
+    public HashSet<string> Findings { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string Block { get; set; } = FlagStates.Any;
+
+    /// <summary>Halsbandnummern - siehe <see cref="CowTableFilter.Cows"/>.</summary>
+    public HashSet<string> Cows { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Rueckblickend auf den Tag des Anlegens, wie bei den Klauenbehandlungen.</summary>
+    public DateRange Range { get; set; } = DateRange.All;
+
+    public bool OnlyOverdue => string.Equals(Overdue, KpiFlags.Overdue, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Der Status zaehlt nur, wenn er von "Offen" abweicht - anders als bei der Kuh-Uebersicht:
+    /// "nur offene" ist hier keine Einschraenkung, sondern was die Seite schon immer war.
+    /// </summary>
+    public int ActiveCount
+        => (Status != KpiFlags.BandageOpen ? 1 : 0)
+           + (Overdue != FlagStates.Any ? 1 : 0)
+           + (Positions.Count > 0 ? 1 : 0)
+           + (Findings.Count > 0 ? 1 : 0)
+           + (Block != FlagStates.Any ? 1 : 0)
+           + (Cows.Count > 0 ? 1 : 0)
+           + (Range != DateRange.All ? 1 : 0);
+
+    public bool HasAny => ActiveCount > 0 || !string.IsNullOrWhiteSpace(Search);
+
+    public void Reset()
+    {
+        Status = KpiFlags.BandageOpen;
+        Overdue = FlagStates.Any;
+        Positions.Clear();
+        Findings.Clear();
+        Block = FlagStates.Any;
+        Cows.Clear();
+        Range = DateRange.All;
+    }
+
+    /// <summary>
+    /// Alle Gruppen ausser der Freitextsuche - dieselben Regeln wie die KPI-Quelle "Verbaende",
+    /// damit Kachel und Tabelle dieselbe Menge zeigen. <paramref name="collar"/> ist die
+    /// Halsbandnummer der Zeile (die Seite loest sie ueber den CowService auf).
+    /// </summary>
+    public bool Matches(BandagedClaw row, string collar, int reminderDays, DateTime today)
+        => FlagStates.Matches(Status, row.IsRemoved, KpiFlags.BandageRemoved)
+           && FlagStates.Matches(Overdue, row.IsOverdue(reminderDays, today), KpiFlags.Overdue)
+           && (Positions.Count == 0 || Positions.Contains(row.Position.ToString()))
+           && (Findings.Count == 0 || Findings.Contains(row.Finding))
+           && FlagStates.Matches(Block, row.HasBlock, KpiFlags.WithBlock)
+           && (Cows.Count == 0 || Cows.Contains(collar))
+           && DateRanges.Matches(Range, row.Since);
+}
+
+/// <summary>
 /// Zeitraum-Auswahl der GEPLANTEN Tabellen - bewusst in die andere Richtung
 /// als <see cref="DateRange"/>.
 ///
@@ -432,6 +507,9 @@ public static class FlagStates
 
     public static readonly string[] FoundLabels = { Any, KpiFlags.Found, KpiFlags.NotFound };
     public static readonly string[] TreatedLabels = { Any, KpiFlags.Treated, KpiFlags.NotTreated };
+    public static readonly string[] BandageStatusLabels = { Any, KpiFlags.BandageOpen, KpiFlags.BandageRemoved };
+    public static readonly string[] OverdueLabels = { Any, KpiFlags.Overdue, KpiFlags.NotOverdue };
+    public static readonly string[] BlockLabels = { Any, KpiFlags.WithBlock, KpiFlags.WithoutBlock };
 
     /// <summary>Der einzige gewaehlte Wert einer KPI-Filtergruppe, sonst "Alle".</summary>
     public static string FromSelection(IReadOnlyList<string>? values, string[] allowed)
