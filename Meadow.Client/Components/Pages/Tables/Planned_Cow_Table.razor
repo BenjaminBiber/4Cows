@@ -107,10 +107,10 @@
                 }
             </div>
             <div class="mw-row-card__actions">
-                <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                        @onclick="() => Complete(row)">Abschließen</button>
-                <button type="button" class="mw-btn mw-btn--sm mw-btn--ghost"
-                        @onclick="() => Remove(row)">Entfernen</button>
+                <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                              OnClick="() => Complete(row)">Abschließen</MeadowButton>
+                <MeadowButton Variant="MeadowButtonVariant.Ghost" Size="MeadowButtonSize.Small"
+                              OnClick="() => Remove(row)">Entfernen</MeadowButton>
             </div>
         </div>
     </MobileCard>
@@ -263,8 +263,8 @@
             IsActions = true,
             Template = row =>
                 @<text>
-                    <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                            @onclick="() => Complete(row)">Behandlung abschließen</button>
+                    <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                                  OnClick="() => Complete(row)">Behandlung abschließen</MeadowButton>
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="Behandlung entfernen"
                                       Danger="true" OnClick="() => Remove(row)" />
                 </text>
