@@ -119,7 +119,12 @@ Abbrechen-Buttons in denselben Dialog-Footern:
 | `Title`, `Class` | wie gehabt; `Class` hängt zusätzliche Klassen an (z. B. `mw-btn--spaced`) |
 | `OnClick` | `EventCallback` – bleibt einer, damit die Elternkomponente nach der Aktion wie bisher neu rendert |
 
-`MeadowIconButton` behält seine Parameter und bekommt `ShowSpinner` dazu.
+Die Klassenliste baut die reine Funktion
+`MeadowButtonClasses.For(variant, size, extraClass, busy)`; sie wird unit-getestet.
+
+`MeadowIconButton` behält seine Parameter und bekommt `ShowSpinner` dazu. Die gemeinsame Logik
+beider Buttons (Cascading-Parameter, Abo, Klick, `IsDisabled`/`IsSpinning`) steckt in einer
+Basisklasse `MeadowBusyButtonBase`.
 
 Verhalten beider Komponenten:
 
@@ -173,7 +178,14 @@ Verhalten beider Komponenten:
 `MeadowDialogLock.Lock(DialogOptions? current)` ist eine reine statische Funktion. Sie gibt neue
 Optionen mit allen Werten von `current` zurück, nur `CloseOnEscapeKey = false` und
 `BackdropClick = false`, und verändert `current` nicht. `null` ergibt neue Optionen mit den beiden
-Sperren.
+Sperren. Dass die Eingabe unverändert bleibt, ist Pflicht: `MeadowDialogLauncher.AddOptions` ist
+eine statische Instanz, die sich alle Hinzufügen-Dialoge teilen. Ein Setzen in sie hinein würde
+jeden später geöffneten Dialog unschließbar machen. (`DialogOptions` ist in MudBlazor 7.15 eine
+Klasse mit setzbaren `Nullable`-Eigenschaften, kein Record.)
+
+Nach dem Ende einer Aktion bekommt `.mw-dlg-shell` den Fokus zurück. `inert` und `disabled`
+nehmen dem geklickten Element den Fokus, und ohne Fokus im Dialog erreicht Escape `OnKeyDown`
+nicht mehr.
 
 ### `MeadowBusyScope` (neu)
 
@@ -183,15 +195,19 @@ die beiden Gruppen aus Entscheidung 3 eingesetzt.
 
 ## Migration der Aufrufstellen
 
-Die Handler bleiben unverändert; getauscht wird nur das Tag. Bestehende Busy-Flags fallen weg,
-weil der Button das jetzt selbst kann:
+Die Handler bleiben unverändert; getauscht wird nur das Tag. Von den vier vorhandenen
+Busy-Flags fällt nur eines weg:
 
-- `Bulk_Planned_Claw_Treatment_Dialog._saving` samt Beschriftung „Wird angelegt…“ → Spinner;
-  `disabled` bleibt nur für „nichts ausgewählt“.
-- `BaseDataCow._isRefreshing` samt Beschriftung „Wird aktualisiert…“ → Spinner. Der frühe
-  Rücksprung im Handler darf bleiben, ist aber nicht mehr nötig.
-- `Settings._pushBusy` → Spinner.
-- `KPIDialog._checking` („Skript prüfen“) → Spinner; liegt im Dialog, sperrt damit auch den Dialog.
+- `Bulk_Planned_Claw_Treatment_Dialog._saving` samt Beschriftung „Wird angelegt…“ → Spinner.
+  Das Flag hat kein `finally`, und der Dialog soll wie alle anderen ganz sperren. `disabled`
+  bleibt nur für „nichts ausgewählt“.
+
+Bleiben, weil sie korrekt sind und mehr sagen als ein Spinner:
+
+- `BaseDataCow._isRefreshing`: Die Beschriftung „Warte auf Horizon-Agent…“ erklärt, warum der
+  Abgleich bis zu einer Minute dauert.
+- `Settings._pushBusy`: hat `try/finally`; der Knopf wechselt danach seine Bedeutung.
+- `KPIDialog._checking` („Skript prüfen“): liest nur, schreibt nicht.
 
 Gruppen:
 
@@ -200,9 +216,12 @@ Gruppen:
 - **Tabellen und Kuh-Seite:** „Abschließen“/„Entfernen“ (roh) → `MeadowButton Size="Small"`; die
   Trash-Icons sind über `MeadowIconButton` automatisch dabei. `Remove_Claw_Bandage_Table` legt
   Auswahlleiste und Zeilen in einen `MeadowBusyScope`.
-- **Einstellungen, Transfers, Stammdaten-Seiten:** Speichern-Buttons der Standardwerte,
-  Push an/aus, „Erneut versuchen“/„Verwerfen“, Sync-Button → `MeadowButton`. Die KPI-Tabelle kommt
-  in einen `MeadowBusyScope`. Öffner-Icons bekommen `ShowSpinner="false"`.
+- **Einstellungen, Transfers, Stammdaten-Seiten:** die beiden Speichern-Buttons der
+  Standardwerte und „Erneut versuchen“/„Verwerfen“ → `MeadowButton`. Die beiden Knöpfe eines
+  Transfer-Eintrags teilen sich einen `MeadowBusyScope`, damit nicht gleichzeitig wiederholt und
+  verworfen wird. Die KPI-Tabelle kommt in einen `MeadowBusyScope`. Öffner-Icons bekommen
+  `ShowSpinner="false"`. Die Trash- und „Verlassen“-Icons der Stammdaten sind über
+  `MeadowIconButton` automatisch dabei.
 
 ## Fehlerfall
 
@@ -227,10 +246,14 @@ Gruppen:
   - Nach dem Ende ist ein neuer Aufruf wieder möglich.
 - `Meadow.Data.Tests/Ui/MeadowDialogLockTests.cs`: `Lock` setzt die beiden Werte auf `false`,
   übernimmt alle anderen, verändert die Eingabe nicht und kommt mit `null` zurecht.
+- `MeadowButtonClasses.For` (Variante/Größe → CSS-Klassen) bekommt einen eigenen kleinen Test.
 - Kein bUnit: Das Repo hat keine Komponententests. Die Komponenten werden im Browser geprüft:
-  App lokal starten (eigener Port, nicht 5107), DevTools-Netzwerk auf „Slow 3G“ oder eine
-  künstliche Verzögerung, dann:
-  - Doppelklick auf „Planen“/„Speichern“ legt genau einen Datensatz an.
+  App lokal starten (eigener Port, nicht 5107). Verzögert wird mit einem `fetch`-Patch im
+  Browser, der jeden Nicht-GET-Request um 3 s verzögert und mitzählt; ein Mensch kann
+  stattdessen DevTools-Throttling nehmen. Dann:
+  - Ein Doppelklick auf „Planen“/„Speichern“ schickt genau einen Schreibrequest. Gezählt wird
+    der Request, nicht die Datenbankzeile: Die Behandlungs-Inserts sind serverseitig per
+    ClientId idempotent und würden einen Doppelklick in der Datenbank verbergen.
   - Während des Wartens sind Felder, Abbrechen, X, Escape und Backdrop wirkungslos, und nach
     300 ms erscheint der Ring.
   - Nach einem Fehler (API gestoppt) ist der Dialog wieder bedienbar.
