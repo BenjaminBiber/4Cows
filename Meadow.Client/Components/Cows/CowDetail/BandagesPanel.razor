@@ -42,8 +42,8 @@
             <div class="mw-row-card__actions">
                 <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
                         @onclick="() => OpenTreatment(row)">Öffnen</button>
-                <button type="button" class="mw-btn mw-btn--primary mw-btn--sm"
-                        @onclick="() => RemoveBandage(row)">Entfernen</button>
+                <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                              OnClick="() => RemoveBandage(row)">Entfernen</MeadowButton>
             </div>
         </div>
     </MobileCard>
@@ -105,8 +105,8 @@
             Template = row =>@<text>
                 <button type="button" class="mw-btn mw-btn--sm mw-btn--ghost"
                         @onclick="() => OpenTreatment(row)">Behandlung öffnen</button>
-                <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                        @onclick="() => RemoveBandage(row)">Entfernen</button>
+                <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                              OnClick="() => RemoveBandage(row)">Entfernen</MeadowButton>
             </text>
         }
     };

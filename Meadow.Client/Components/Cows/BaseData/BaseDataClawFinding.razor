@@ -114,10 +114,10 @@
             Template = row =>
                 @<text>
                     <MeadowIconButton Icon="MeadowIconName.Edit" Title="Klauenbefund ändern"
-                                      OnClick="() => OpenEditDialog(row)" />
+                                      ShowSpinner="false" OnClick="() => OpenEditDialog(row)" />
                     <MeadowIconButton Icon="MeadowIconName.ArrowRight"
                                       Title="Mit einem anderen Klauenbefund zusammenführen"
-                                      OnClick="() => OpenMergeDialog(row)" />
+                                      ShowSpinner="false" OnClick="() => OpenMergeDialog(row)" />
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="@DeleteTitle(row)"
                                       Danger="true" Disabled="@(row.UsageCount is not 0)"
                                       OnClick="() => Delete(row)" />

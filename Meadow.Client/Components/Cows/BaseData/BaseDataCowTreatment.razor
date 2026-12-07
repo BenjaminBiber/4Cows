@@ -93,7 +93,7 @@
             Template = row =>
                 @<text>
                     <MeadowIconButton Icon="MeadowIconName.Edit" Title="Behandlung bearbeiten"
-                                      OnClick="() => Edit(row)" />
+                                      ShowSpinner="false" OnClick="() => Edit(row)" />
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="Behandlung löschen"
                                       Danger="true" OnClick="() => Delete(row)" />
                 </text>
