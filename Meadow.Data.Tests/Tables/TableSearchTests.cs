@@ -24,11 +24,28 @@ public class TableSearchTests
     [InlineData("86", "186")]
     [InlineData("86", "860")]
     [InlineData("15", "157")]
-    [InlineData("157", "1570")]
+    [InlineData("20", "2026201")]
     public void Short_number_matches_only_the_exact_collar(string search, string collar)
     {
         // "86" soll nur Halsband 86 finden, nicht 186 oder 860.
         Assert.False(TableSearch.Matches(search, collar, EarTag));
+    }
+
+    [Fact]
+    public void Long_number_matches_a_long_collar()
+    {
+        // Der gemeldete Fall: Horizon liefert Halsbandnummern auch
+        // siebenstellig, und "2026201" suchte bisher nur in der Ohrmarke.
+        Assert.True(TableSearch.Matches("2026201", "2026201", EarTag));
+    }
+
+    [Theory]
+    [InlineData("157", "1570")]
+    [InlineData("202", "2026201")]
+    [InlineData("6201", "2026201")]
+    public void From_three_digits_on_part_of_the_collar_matches(string search, string collar)
+    {
+        Assert.True(TableSearch.Matches(search, collar, EarTag));
     }
 
     [Fact]
@@ -45,17 +62,19 @@ public class TableSearchTests
 
     [Theory]
     [InlineData("77")]
-    [InlineData("778")]
-    public void Up_to_three_digits_does_not_reach_into_the_ear_tag(string search)
+    [InlineData("98")]
+    public void Up_to_two_digits_do_not_reach_into_the_ear_tag(string search)
     {
         Assert.False(TableSearch.Matches(search, Collar, EarTag));
     }
 
-    [Fact]
-    public void Four_or_more_digits_search_the_ear_tag()
+    [Theory]
+    [InlineData("778")]
+    [InlineData("7836")]
+    [InlineData("77836")]
+    public void From_three_digits_on_the_ear_tag_is_searched(string search)
     {
-        Assert.True(TableSearch.Matches("7836", Collar, EarTag));
-        Assert.True(TableSearch.Matches("77836", Collar, EarTag));
+        Assert.True(TableSearch.Matches(search, Collar, EarTag));
     }
 
     [Fact]
@@ -89,6 +108,21 @@ public class TableSearchTests
     public void Text_search_still_matches_collar_and_ear_tag()
     {
         Assert.True(TableSearch.Matches("de", Collar, EarTag, "Pflege"));
+    }
+
+    [Theory]
+    [InlineData("2026201", "2026201", true)]
+    [InlineData(" 6201 ", "2026201", true)]
+    [InlineData("52", "52", true)]
+    [InlineData("52", "152", false)]
+    [InlineData("778", "52", false)]
+    [InlineData("de", "52", false)]
+    [InlineData("", "52", false)]
+    public void IsCollarHit_marks_the_rows_that_go_to_the_top(string search, string collar, bool expected)
+    {
+        // "778" passt ueber die Ohrmarke in die Liste, ist aber kein
+        // Halsband-Treffer und rutscht deshalb unter die Halsband-Zeilen.
+        Assert.Equal(expected, TableSearch.IsCollarHit(search, collar));
     }
 
     [Theory]

@@ -1,4 +1,5 @@
 using Meadow.Shared.Kpi;
+using Meadow.Shared.Lookups;
 using Meadow.Shared.Models;
 using Meadow.Shared.Profile;
 
@@ -157,48 +158,45 @@ public static class ReasonFilter
 }
 
 /// <summary>
-/// Die Freitextsuche der fuenf Tabellen - an einer Stelle, weil alle dieselbe
-/// Ziffernregel brauchen.
+/// Die Freitextsuche der Tabellen - an einer Stelle, weil alle dieselbe
+/// Ziffernregel brauchen. Die Regel selbst steht in
+/// <see cref="CowNumberSearch"/>, weil Basisdaten und Plus-Knopf (Meadow.Shared)
+/// sie ebenfalls brauchen.
 ///
 /// Rein numerische Suchen sind an den Nummern mehrdeutig: "52" ist eine
 /// Halsbandnummer, steckt als Teilstring aber in fast jeder Ohrmarke
 /// ("DE 0989778364") und schleppt so fremde Tiere in die Liste. Deshalb trifft
-/// eine reine Ziffernsuche mit weniger als drei Ziffern NUR die Halsbandnummer;
-/// erst ab drei Ziffern (z. B. "123") kommt die Ohrmarke dazu, weil eine so
-/// lange Ziffernfolge gezielt eine Ohrmarke meint. Eine kurze Ziffernsuche
-/// bleibt damit auch vom Freitext (Medikament, Befund, Notiz) fern - "2" soll
-/// Halsband 2 finden, nicht jede Zeile mit "2 Verbände".
+/// eine reine Ziffernsuche mit weniger als drei Ziffern NUR die ganze
+/// Halsbandnummer. Ab drei Ziffern werden Halsband und Ohrmarke als Teilstring
+/// durchsucht - Horizon-Halsbaender koennen siebenstellig sein (2026201). Die
+/// Halsband-Treffer stellt die Tabelle dann ueber <see cref="IsCollarHit"/>
+/// nach oben. Eine Ziffernsuche bleibt vom Freitext (Medikament, Befund,
+/// Notiz) fern - "2" soll Halsband 2 finden, nicht jede Zeile mit "2 Verbände".
 ///
 /// Nicht-numerische Suchen sind davon unberuehrt und durchsuchen wie bisher
 /// alle Felder.
 /// </summary>
 public static class TableSearch
 {
-    // Ab dieser Ziffernzahl meint eine reine Ziffernsuche eine Ohrmarke.
-    // Halsbandnummern sind hoechstens dreistellig.
-    public const int EarTagMinDigits = 4;
-
     /// <summary>Rein numerisch (mind. eine Ziffer, nur Ziffern)?</summary>
-    public static bool IsNumeric(string search)
-        => search.Length > 0 && search.All(char.IsDigit);
+    public static bool IsNumeric(string search) => CowNumberSearch.IsNumeric(search);
 
     /// <summary>
     /// Passt die Zeile? <paramref name="collar"/> ist die Halsbandnummer,
     /// <paramref name="earTag"/> die Ohrmarke, <paramref name="text"/> der
     /// zusaetzliche Freitext der jeweiligen Tabelle (Medikament, Befund, Notiz).
     ///
-    /// Reine Ziffernsuche: bis drei Ziffern trifft nur die exakt gleiche
-    /// Halsbandnummer ("86" findet Halsband 86, nicht 186 oder 860), ab vier
-    /// Ziffern wird die Ohrmarke durchsucht. Sonst treffen Halsband, Ohrmarke
-    /// und Freitext als Teilstring.
+    /// Reine Ziffernsuche: unter drei Ziffern trifft nur die ganze
+    /// Halsbandnummer ("86" findet Halsband 86, nicht 186 oder 860), ab drei
+    /// Ziffern Halsband und Ohrmarke als Teilstring. Sonst treffen Halsband,
+    /// Ohrmarke und Freitext als Teilstring.
     /// </summary>
     public static bool Matches(string search, string collar, string earTag, string? text = null)
     {
         if (IsNumeric(search))
         {
-            return search.Length >= EarTagMinDigits
-                ? Contains(earTag, search)
-                : IsSameCollar(collar, search);
+            return CowNumberSearch.MatchesCollar(search, collar)
+                   || (CowNumberSearch.IsLongEnough(search) && Contains(earTag, search));
         }
 
         return Contains(collar, search)
@@ -206,9 +204,12 @@ public static class TableSearch
                || (text is { Length: > 0 } && Contains(text, search));
     }
 
-    // Zahlenvergleich, damit "086" auch Halsband 86 findet.
-    private static bool IsSameCollar(string collar, string search)
-        => int.TryParse(collar, out var c) && int.TryParse(search, out var s) && c == s;
+    /// <summary>
+    /// Trifft die Suche die Halsbandnummer der Zeile? Fuer
+    /// MeadowTable.PinToTop: Halsband-Treffer stehen vor den Ohrmarken-Treffern.
+    /// </summary>
+    public static bool IsCollarHit(string search, string collar)
+        => CowNumberSearch.MatchesCollar(search.Trim(), collar);
 
     private static bool Contains(string haystack, string needle)
         => haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);

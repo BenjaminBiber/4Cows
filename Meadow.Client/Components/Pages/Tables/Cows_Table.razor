@@ -45,6 +45,7 @@
 </MeadowToolbar>
 
 <MeadowTable TItem="CowOverviewRow" Items="_rows" Columns="_columns"
+             PinToTop="@(r => TableSearch.IsCollarHit(_filter.Search, Collar(r)))"
              RowHref="@(r => MeadowRoutes.CowDetailFor(r.CowId))"
              IsLoading="@(!_loaded)"
              RowKey="@(r => r.CowId)"

@@ -41,6 +41,28 @@ public class AddPrefillTests
     }
 
     [Fact]
+    public void One_found_cow_searched_by_a_long_collar_is_prefilled()
+    {
+        // Horizon-Halsbaender koennen siebenstellig sein. Die Tabelle zeigt
+        // die Kuh als Halsband-Treffer - dann muss der Plus-Knopf sie auch
+        // uebernehmen.
+        var herd = Herd(Tagged("DE 0815 2303", 2026201));
+
+        var prefill = AddPrefill.FromSearch("2026201", new[] { "DE 0815 2303" }, herd);
+
+        Assert.Equal(new AddPrefill("DE 0815 2303", 2026201), prefill);
+    }
+
+    [Fact]
+    public void One_found_cow_searched_by_three_digits_of_the_ear_tag_is_prefilled()
+    {
+        // Ab drei Ziffern trifft die Tabellensuche auch die Ohrmarke.
+        var prefill = AddPrefill.FromSearch("777", new[] { "DE 0999 7777" }, Cows);
+
+        Assert.Equal(new AddPrefill("DE 0999 7777", 12), prefill);
+    }
+
+    [Fact]
     public void Free_text_that_happens_to_hit_one_cow_prefills_nothing()
         => Assert.Null(AddPrefill.FromSearch("Mortellaro", new[] { "DE 0815 2301" }, Cows));
 
