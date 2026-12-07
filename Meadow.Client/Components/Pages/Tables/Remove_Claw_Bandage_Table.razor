@@ -16,6 +16,7 @@
 @inject IClawTreatmentService clawTreatmentService
 @inject IClawFindingService clawFindingService
 @inject ICowService cowService
+@inject ISettingsService Settings
 
 <MeadowToolbar>
     <Left>
@@ -80,7 +81,7 @@
                        @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
                 <a class="mw-row-card__title mw-cell-link"
                    href="@MeadowRoutes.CowDetailFor(row.CowId)">Nr. @Collar(row)</a>
-                <MeadowDayChip Days="row.Days" />
+                <MeadowDayChip Days="row.Days" OverdueFrom="Settings.BandageRemovalReminderDays" />
             </div>
             <span class="mw-row-card__code">@EarTag(row)</span>
             <div class="mw-row-card__meta">
@@ -239,7 +240,7 @@
             Title = "Tage",
             Text = r => $"{r.Days} Tage",
             SortBy = r => r.Days,
-            Template = row => @<MeadowDayChip Days="row.Days" />
+            Template = row => @<MeadowDayChip Days="row.Days" OverdueFrom="Settings.BandageRemovalReminderDays" />
         },
         new MeadowColumn<BandagedClaw>
         {
@@ -286,7 +287,7 @@
 
         if (_onlyOverdue)
         {
-            query = query.Where(r => r.IsOverdue);
+            query = query.Where(r => r.IsOverdue(Settings.BandageRemovalReminderDays, DateTime.Today));
         }
 
         _rows = query.ToList();

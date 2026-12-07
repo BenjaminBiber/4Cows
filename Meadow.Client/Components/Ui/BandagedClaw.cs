@@ -16,22 +16,28 @@ public sealed record BandagedClaw(
     HoofPosition Position,
     string Finding,
     bool HasBlock,
-    DateTime Since)
+    DateTime Since,
+    bool IsRemoved)
 {
     public string Key => $"{TreatmentId}:{Position}";
 
+    /// <summary>Tage seit dem Anlegen. Nur fuer OFFENE Verbaende aussagekraeftig - wann ein
+    /// entfernter abgenommen wurde, speichert die Datenbank nicht.</summary>
     public int Days => (DateTime.Today - Since.Date).Days;
 
-    public bool IsOverdue => Days >= 7;
+    /// <summary>
+    /// Ueber die EINE Regel (ClawTreatmentExtensions.BandageIsOverdue) und die Einstellung -
+    /// frueher fest "Days >= 7", waehrend Hinweis und Push mit der Einstellung rechneten.
+    /// </summary>
+    public bool IsOverdue(int reminderDays, DateTime today)
+        => ClawTreatmentExtensions.BandageIsOverdue(Since, IsRemoved, reminderDays, today);
 
     /// <summary>"LV · Vorne links"</summary>
     public string HoofText => $"{Position} · {HoofPositions.SideLabel(Position)}";
 
     /// <summary>
-    /// Ueber OpenBandages und nicht ueber GetBandage: der Aufrufer filtert
-    /// heute schon auf !IsBandageRemoved, aber die Kuh-Seite reicht die
-    /// Klauenbehandlungen EINER Kuh ungefiltert herein. So kann die Zeilenzahl
-    /// hier nicht von der Kachel "offene Verbaende" abweichen.
+    /// Nur OFFENE Verbaende - fuer die Kuh-Detailseite (BandagesPanel). Ueber OpenBandages,
+    /// damit die Zeilenzahl nicht von der Kachel "offene Verbaende" abweichen kann.
     /// </summary>
     /// <param name="findingName">
     /// Loest eine Befund-ID auf, in aller Regel ClawFindingService.GetNameById.
@@ -40,14 +46,29 @@ public sealed record BandagedClaw(
     /// </param>
     public static IReadOnlyList<BandagedClaw> Project(
         IEnumerable<ClawTreatment> withBandage, Func<int?, string> findingName)
-        => withBandage
-            .SelectMany(t => t.OpenBandages()
+        => Rows(withBandage, t => t.OpenBandages(), findingName);
+
+    /// <summary>
+    /// ALLE Verbaende, offen und entfernt - fuer die Verbaende-Seite. Ueber Bandages(), dieselbe
+    /// Projektion wie die KPI-Quelle "Verbaende": Kachel und Tabelle zaehlen dieselbe Menge.
+    /// </summary>
+    public static IReadOnlyList<BandagedClaw> ProjectAll(
+        IEnumerable<ClawTreatment> treatments, Func<int?, string> findingName)
+        => Rows(treatments, t => t.Bandages(), findingName);
+
+    private static IReadOnlyList<BandagedClaw> Rows(
+        IEnumerable<ClawTreatment> treatments,
+        Func<ClawTreatment, IEnumerable<HoofPosition>> positions,
+        Func<int?, string> findingName)
+        => treatments
+            .SelectMany(t => positions(t)
                 .Select(p => new BandagedClaw(
                     t.ClawTreatmentId,
                     t.EarTagNumber,
                     p,
                     findingName(t.GetFindingId(p))?.Trim() ?? string.Empty,
                     t.GetBlock(p),
-                    t.TreatmentDate)))
+                    t.TreatmentDate,
+                    t.IsBandageRemoved)))
             .ToList();
 }
