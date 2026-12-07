@@ -63,6 +63,9 @@
             zunaechst schief - der Weg "eine Ebene hoch" ist aber der
             Zurueck-Pfeil links daneben, und das hier ist der Weg ganz nach
             oben. Zwei verschiedene Gesten, zwei verschiedene Ziele.
+
+            Ausnahme: mobil auf Seiten mit Geschwistern oeffnet der Titel den
+            Ansichtswechsel (siehe unten).
         *@
         <h1 class="mw-header__title" tabindex="-1" aria-label="@PageTitle">
             @if (HasSiblings)
@@ -70,21 +73,19 @@
                 <MeadowHeaderTitle Text="@PageTitle" HomeHref="@HomeHref"
                                    Class="mw-only-desktop" />
 
-                @* Mobil traegt der Titel zwei Ziele: der Text fuehrt nach Hause,
-                   der Chevron oeffnet den Ansichtswechsel. Frueher war der ganze
-                   Titel der Wechsel-Knopf - der Chevron bekommt dafuer eine
-                   eigene, volle Tippflaeche, und er ist ohnehin das Zeichen, auf
-                   das man fuer ein Ausklappen zielt. *@
-                <span class="mw-title-split mw-only-mobile">
-                    <MeadowHeaderTitle Text="@PageTitle" HomeHref="@HomeHref" />
-
-                    <button type="button" class="mw-title-chevron" @onclick="OnTitle"
-                            aria-haspopup="true"
-                            aria-label="@($"{PageTitle} – Ansicht wechseln")">
-                        <MeadowIcon Name="MeadowIconName.ChevronDown" Size="17"
-                                    Class="mw-title-btn__chevron" />
-                    </button>
-                </span>
+                @* Mobil ist der ganze Titel samt Chevron EIN Knopf fuer den
+                   Ansichtswechsel. Eine Zeit lang fuehrte der Text nach Hause
+                   und nur der Chevron klappte auf - getippt wird aber auf den
+                   Titel selbst, der Pfeil allein ist ein kleines Ziel. Nach
+                   Hause kommt man mobil ueber den Dashboard-Tab unten. *@
+                <button type="button" class="mw-title-btn mw-only-mobile" @onclick="OnTitle"
+                        aria-haspopup="menu"
+                        aria-expanded="@(MenuOpen ? "true" : "false")"
+                        aria-label="@($"{PageTitle} – Ansicht wechseln")">
+                    <span class="mw-title-btn__label">@PageTitle</span>
+                    <MeadowIcon Name="MeadowIconName.ChevronDown" Size="17"
+                                Class="mw-title-btn__chevron" />
+                </button>
             }
             else
             {
@@ -149,6 +150,10 @@
     [Parameter] public string? HomeHref { get; set; }
 
     [Parameter] public bool HasSiblings { get; set; }
+
+    /// <summary>Ob der Ansichtswechsel offen ist - fuer aria-expanded am mobilen Titel.</summary>
+    [Parameter] public bool MenuOpen { get; set; }
+
     [Parameter] public bool IsDark { get; set; }
     [Parameter] public EventCallback OnMenu { get; set; }
     [Parameter] public EventCallback OnTitle { get; set; }

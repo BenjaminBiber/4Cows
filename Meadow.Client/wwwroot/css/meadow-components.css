@@ -154,38 +154,6 @@ a.mw-title-btn__label:focus-visible {
   outline-offset: 2px;
 }
 
-/* Mobil mit Geschwistern: Titel und Chevron sind zwei Ziele. Der Chevron
-   bekommt die volle Tippflaeche, die vorher der ganze Titel hatte - er ist
-   ohnehin das Zeichen, auf das man fuer ein Ausklappen zielt. */
-.mw-title-split {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-/* Ohne den negativen Rand nach rechts: er zog die Klickflaeche des Links 6px
-   unter den Chevron, und in dem Streifen entschied die DOM-Reihenfolge, wer den
-   Tipp bekommt. Zwei Ziele nebeneinander sollen sich nicht ueberlappen. */
-.mw-title-split a.mw-title-btn__label { margin-right: 0; padding-right: 0; }
-.mw-title-chevron {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  border-radius: var(--mw-r-xl);
-  transition: background var(--mw-t);
-}
-@media (hover: hover) {
-  .mw-title-chevron:hover { background: var(--mw-tint); }
-}
-
 .mw-header__actions {
   margin-left: auto;
   display: flex;
@@ -193,12 +161,15 @@ a.mw-title-btn__label:focus-visible {
   gap: 6px;
 }
 
-/* st.mTitleBtn — existiert nur mobil (siehe MeadowHeader) */
+/* st.mTitleBtn — existiert nur mobil (siehe MeadowHeader): Titel und Chevron
+   sind EIN Knopf fuer den Ansichtswechsel. min-height haelt die 44px
+   Tippflaeche, die vorher der Chevron allein hatte. */
 .mw-title-btn {
   display: flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: 44px;
   padding: 5px 8px;
   border: 0;
   background: none;
