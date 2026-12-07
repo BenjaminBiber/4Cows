@@ -44,6 +44,15 @@ public sealed class KpiSourceInfo
 
     public required IReadOnlyList<KpiTagInfo> Tags { get; init; }
 
+    /// <summary>
+    /// Werte, die der Drill-down-Link fuer eine Filtergruppe IMMER mitschickt, wenn die Definition
+    /// sie offen laesst. Fuer Seiten, deren Vorgabe enger ist als "alles": die Verbaende-Seite
+    /// zeigt ohne Filter nur offene Verbaende, die Quelle zaehlt ohne Filter alle - ohne diesen
+    /// Eintrag oeffnete eine Kachel mit 40 Verbaenden eine Liste mit 12.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> DrillDownDefaults { get; init; }
+        = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     public required Func<IKpiLookups, IReadOnlyList<KpiRow>> BuildRows { get; init; }
 
     public bool SupportsTimeframe => HasDate;
@@ -70,7 +79,7 @@ public sealed class KpiSourceInfo
 }
 
 /// <summary>
-/// The five KPI sources. Everything a source-specific decision could hide behind is declared here,
+/// The KPI sources. Everything a source-specific decision could hide behind is declared here,
 /// once.
 /// </summary>
 public static class KpiSourceRegistry
@@ -81,7 +90,8 @@ public static class KpiSourceRegistry
         ClawTreatments(),
         PlannedCowTreatments(),
         PlannedClawTreatments(),
-        Cows()
+        Cows(),
+        Bandages()
     };
 
     public static KpiSourceInfo? Find(KpiSourceId id) => All.FirstOrDefault(s => s.Id == id);
@@ -286,6 +296,59 @@ public static class KpiSourceRegistry
             Tags = Tags(
                 (KpiTagKeys.Calf, One(c.IsCalv ? KpiFlags.Calf : KpiFlags.NotCalf)),
                 (KpiTagKeys.Herd, One(c.IsGone ? KpiFlags.Gone : KpiFlags.InHerd)))
+        }).ToList()
+    };
+
+    private static KpiSourceInfo Bandages() => new()
+    {
+        Id = KpiSourceId.Bandage,
+        Label = "Verbände",
+        // Ein Literal wie bei den anderen - die Bibliothek kennt MeadowRoutes.Bandages nicht.
+        Route = "Verband_Daten",
+        // Datum ist das Behandlungsdatum = Tag des Anlegens. Ein Abnahmedatum gibt es nicht.
+        IsPlanned = false,
+        HasDate = true,
+        HasDosage = false,
+        Measures = new[] { KpiMeasure.Count, KpiMeasure.CountDistinctCows, KpiMeasure.TopValue },
+        Groupings = new[] { KpiGroupBy.Cow, KpiGroupBy.ClawPosition, KpiGroupBy.ClawFinding },
+        Tags = new[]
+        {
+            new KpiTagInfo(KpiTagKeys.BandageStatus, "Status"),
+            new KpiTagInfo(KpiTagKeys.BandageOverdue, "Überfällig"),
+            new KpiTagInfo(KpiTagKeys.ClawPosition, "Klaue"),
+            new KpiTagInfo(KpiTagKeys.ClawFinding, "Befund"),
+            new KpiTagInfo(KpiTagKeys.Block, "Klotz"),
+            new KpiTagInfo(KpiTagKeys.Cow, "Kuh (Halsband)")
+        },
+        DrillDownDefaults = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            [KpiTagKeys.BandageStatus] = new[] { KpiFlags.BandageOpen, KpiFlags.BandageRemoved }
+        },
+        // Eine Zeile je bandagierter Klaue - ueber Bandages(), dieselbe Projektion wie die
+        // Verbaende-Seite (BandagedClaw.ProjectAll). IsBandageRemoved gilt behandlungsweit,
+        // also tragen alle Klauen einer Behandlung denselben Status.
+        BuildRows = l => l.ClawTreatments.SelectMany(t =>
+        {
+            var collar = l.CollarLabel(t.EarTagNumber);
+            var overdue = ClawTreatmentExtensions.BandageIsOverdue(
+                t.TreatmentDate, t.IsBandageRemoved, l.BandageReminderDays, l.Today);
+
+            return t.Bandages().Select(p => new KpiRow
+            {
+                CowId = t.EarTagNumber,
+                CowLabel = collar,
+                Date = t.TreatmentDate,
+                Tags = Tags(
+                    (KpiTagKeys.BandageStatus,
+                        One(t.IsBandageRemoved ? KpiFlags.BandageRemoved : KpiFlags.BandageOpen)),
+                    (KpiTagKeys.BandageOverdue, One(overdue ? KpiFlags.Overdue : KpiFlags.NotOverdue)),
+                    (KpiTagKeys.ClawPosition, One(p.ToString())),
+                    // Der Befund an GENAU dieser Klaue. Ohne Befund kein Wert - die Zeile faellt
+                    // dann aus der Rangliste, wie ein fehlendes Euterviertel.
+                    (KpiTagKeys.ClawFinding, One(l.ClawFindingName(t.GetFindingId(p)))),
+                    (KpiTagKeys.Block, One(t.GetBlock(p) ? KpiFlags.WithBlock : KpiFlags.WithoutBlock)),
+                    (KpiTagKeys.Cow, One(collar)))
+            });
         }).ToList()
     };
 

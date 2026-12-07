@@ -78,6 +78,18 @@ public static class KpiDrillDownUrl
             }
         }
 
+        // Gruppen, deren Seiten-Vorgabe enger ist als "alles" (KpiSourceInfo.DrillDownDefaults):
+        // laesst die Definition sie offen, schreibt der Link "alle Werte" ausdruecklich hin.
+        foreach (var (key, values) in source.DrillDownDefaults)
+        {
+            if (definition.Filters.TryGetValue(key, out var chosen) && chosen is { Count: > 0 })
+            {
+                continue;
+            }
+
+            parts.Add($"{key}={string.Join(",", values.Select(Uri.EscapeDataString))}");
+        }
+
         if (definition.Timeframe != KpiTimeframe.All)
         {
             parts.Add($"{RangeKey}={Days(definition.Timeframe)}");

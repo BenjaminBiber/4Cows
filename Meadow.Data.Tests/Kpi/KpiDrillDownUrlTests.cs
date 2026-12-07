@@ -222,4 +222,37 @@ public class KpiDrillDownUrlTests
         var index = url.IndexOf('?');
         return index < 0 ? string.Empty : url[index..];
     }
+
+    [Fact]
+    public void A_bandage_kpi_without_status_links_to_all_bandages()
+    {
+        // Die Seite zeigt ohne Filter nur OFFENE Verbaende, die Quelle zaehlt ohne Filter alle.
+        // Deshalb steht der Status immer im Link.
+        var url = KpiDrillDownUrl.Build(Tile(new KpiDefinition { Source = KpiSourceId.Bandage }));
+
+        Assert.Equal("Verband_Daten?bandageStatus=Offen,Entfernt", url);
+    }
+
+    [Fact]
+    public void A_bandage_kpi_with_a_status_keeps_its_own_choice()
+    {
+        var definition = new KpiDefinition
+        {
+            Source = KpiSourceId.Bandage,
+            Timeframe = KpiTimeframe.Days30,
+            Filters = { [KpiTagKeys.BandageStatus] = new List<string> { KpiFlags.BandageOpen } }
+        };
+
+        Assert.Equal("Verband_Daten?bandageStatus=Offen&range=30", KpiDrillDownUrl.Build(Tile(definition)));
+    }
+
+    [Fact]
+    public void The_status_default_comes_before_the_range()
+    {
+        var definition = new KpiDefinition { Source = KpiSourceId.Bandage, Timeframe = KpiTimeframe.Days7 };
+
+        Assert.Equal(
+            "Verband_Daten?bandageStatus=Offen,Entfernt&range=7",
+            KpiDrillDownUrl.Build(Tile(definition)));
+    }
 }
