@@ -173,4 +173,55 @@ public class KpiDrillDownApplyTests
         filter.Reset();
         Assert.Equal(DateRange.All, filter.Range);
     }
+
+    // ---- Verbaende-Seite -----------------------------------------------
+
+    [Fact]
+    public void A_bandage_link_with_both_states_opens_all_bandages()
+    {
+        var filter = new BandageTableFilter();
+        KpiDrillDown.ApplyTo(filter, new FakeNav("?bandageStatus=Offen,Entfernt"));
+
+        Assert.Equal(FlagStates.Any, filter.Status);
+    }
+
+    [Fact]
+    public void A_bandage_link_with_one_state_opens_that_state()
+    {
+        var filter = new BandageTableFilter();
+        KpiDrillDown.ApplyTo(filter, new FakeNav("?bandageStatus=Entfernt"));
+
+        Assert.Equal(KpiFlags.BandageRemoved, filter.Status);
+    }
+
+    [Fact]
+    public void A_bandage_link_without_a_state_keeps_the_open_default()
+    {
+        // Ein Lesezeichen oder handgeschriebener Link ohne Status darf die Seite nicht auf "Alle"
+        // umstellen - die Seite war immer eine Liste offener Verbaende.
+        var filter = new BandageTableFilter();
+        KpiDrillDown.ApplyTo(filter, new FakeNav("?clawPosition=LV"));
+
+        Assert.Equal(KpiFlags.BandageOpen, filter.Status);
+        Assert.Equal(new[] { "LV" }, filter.Positions);
+    }
+
+    [Fact]
+    public void A_bandage_link_carries_every_group_onto_the_page()
+    {
+        var query = "?bandageOverdue=" + Uri.EscapeDataString(KpiFlags.Overdue)
+                    + "&clawFinding=Mortellaro"
+                    + "&block=" + Uri.EscapeDataString(KpiFlags.WithBlock)
+                    + "&cow=11"
+                    + "&range=30";
+
+        var filter = new BandageTableFilter();
+        KpiDrillDown.ApplyTo(filter, new FakeNav(query));
+
+        Assert.Equal(KpiFlags.Overdue, filter.Overdue);
+        Assert.Equal(new[] { "Mortellaro" }, filter.Findings);
+        Assert.Equal(KpiFlags.WithBlock, filter.Block);
+        Assert.Equal(new[] { "11" }, filter.Cows);
+        Assert.Equal(DateRange.Days30, filter.Range);
+    }
 }
