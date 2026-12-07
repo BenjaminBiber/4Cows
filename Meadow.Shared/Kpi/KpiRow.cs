@@ -104,6 +104,24 @@ public static class KpiTagKeys
     public const string Treated = "treated";
 
     /// <summary>
+    /// Quelle "Verbaende": offen oder entfernt. Ein Paar wie Calf/Herd - jede Zeile traegt genau
+    /// einen Wert, beide gewaehlt heisst "keine Einschraenkung".
+    /// </summary>
+    public const string BandageStatus = "bandageStatus";
+
+    /// <summary>
+    /// Quelle "Verbaende": ueberfaellig nach der Einstellung BandageRemovalReminderDays
+    /// (ClawTreatmentExtensions.BandageIsOverdue). Paar.
+    /// </summary>
+    public const string BandageOverdue = "bandageOverdue";
+
+    /// <summary>
+    /// Quelle "Verbaende": liegt an DIESER Klaue ein Klotz. Paar - und bewusst nicht der Wert
+    /// "Klotz" der Gruppe clawFinding, der behandlungsweit gilt.
+    /// </summary>
+    public const string Block = "block";
+
+    /// <summary>
     /// Which tag a ranking dimension reads. Keeping <see cref="KpiGroupBy"/> as its own enum rather
     /// than storing a raw key makes a stored definition self-describing and rejectable.
     /// </summary>
@@ -115,6 +133,7 @@ public static class KpiTagKeys
         KpiGroupBy.ClawFinding => ClawFinding,
         KpiGroupBy.Reason => Reason,
         KpiGroupBy.WhereHow => WhereHow,
+        KpiGroupBy.ClawPosition => ClawPosition,
         _ => null
     };
 }
@@ -147,6 +166,15 @@ public static class KpiFlags
 
     public const string Treated = "Behandelt";
     public const string NotTreated = "Nicht behandelt";
+
+    public const string BandageOpen = "Offen";
+    public const string BandageRemoved = "Entfernt";
+
+    public const string Overdue = "Überfällig";
+    public const string NotOverdue = "Nicht überfällig";
+
+    public const string WithBlock = "Mit Klotz";
+    public const string WithoutBlock = "Ohne Klotz";
 
     /// <summary>
     /// The collective value for treatments recorded without a reason.

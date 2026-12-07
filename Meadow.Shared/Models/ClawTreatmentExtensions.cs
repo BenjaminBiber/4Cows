@@ -78,6 +78,14 @@ public static class ClawTreatmentExtensions
         => t.GetFindingId(p) is not null || t.GetBandage(p) || t.GetBlock(p);
 
     /// <summary>
+    /// Alle Klauen dieser Behandlung, an denen ein Verband angelegt wurde - auch wenn er
+    /// inzwischen entfernt ist. Die eine Definition "bandagierte Klaue": KPI-Quelle "Verbaende"
+    /// und Verbaende-Seite iterieren beide diese Methode, OpenBandages baut darauf auf.
+    /// </summary>
+    public static IEnumerable<HoofPosition> Bandages(this ClawTreatment t)
+        => HoofPositions.All.Where(t.GetBandage);
+
+    /// <summary>
     /// Die Klauen dieser Behandlung, an denen ein Verband noch LIEGT.
     ///
     /// IsBandageRemoved gilt behandlungsweit, nicht je Klaue - wer das
@@ -90,7 +98,7 @@ public static class ClawTreatmentExtensions
     public static IEnumerable<HoofPosition> OpenBandages(this ClawTreatment t)
         => t.IsBandageRemoved
             ? Enumerable.Empty<HoofPosition>()
-            : HoofPositions.All.Where(t.GetBandage);
+            : t.Bandages();
 
     /// <summary>
     /// Eine flache Kopie fuer einen Bearbeiten-Dialog.
@@ -116,6 +124,16 @@ public static class ClawTreatmentExtensions
     };
 
     /// <summary>
+    /// Die EINE ueberfaellig-Regel fuer einen Verband, auf Tagesebene: offen und
+    /// Behandlungsdatum + reminderDays liegt heute oder frueher. Entfernte Verbaende sind nie
+    /// ueberfaellig. Verbraucher: IsBandageOverdue (Hinweis + Push), die KPI-Quelle "Verbaende"
+    /// und BandagedClaw.IsOverdue (Chip "Nur ueberfaellig" der Verbaende-Seite).
+    /// </summary>
+    public static bool BandageIsOverdue(
+        DateTime treatmentDate, bool isBandageRemoved, int reminderDays, DateTime today)
+        => !isBandageRemoved && treatmentDate.AddDays(reminderDays).Date <= today.Date;
+
+    /// <summary>
     /// Ist der Verband dieser Behandlung ueberfaellig?
     ///
     /// Die eine ueberfaellig-Regel, zwei Verbraucher: der In-App-Hinweis
@@ -133,9 +151,8 @@ public static class ClawTreatmentExtensions
     /// schon "faellig" ist.
     /// </summary>
     public static bool IsBandageOverdue(this ClawTreatment t, int reminderDays, DateTime today)
-        => !t.IsBandageRemoved
-           && t.OpenBandages().Any()
-           && t.TreatmentDate.AddDays(reminderDays).Date <= today.Date;
+        => t.OpenBandages().Any()
+           && BandageIsOverdue(t.TreatmentDate, t.IsBandageRemoved, reminderDays, today);
 
     /// <summary>
     /// Die ueberfaelligen Behandlungen aus einer Menge - die Auswahl-Hilfe fuer

@@ -29,6 +29,7 @@ public sealed class KpiRowProvider : IKpiLookups
     private readonly IPCowTreatmentService _plannedCowTreatments;
     private readonly IPClawTreatmentService _plannedClawTreatments;
     private readonly ITreatmentReasonService _reasons;
+    private readonly ISettingsService _settings;
 
     public KpiRowProvider(
         ICowService cows,
@@ -40,9 +41,11 @@ public sealed class KpiRowProvider : IKpiLookups
         IClawTreatmentService clawTreatments,
         IPCowTreatmentService plannedCowTreatments,
         IPClawTreatmentService plannedClawTreatments,
-        ITreatmentReasonService reasons)
+        ITreatmentReasonService reasons,
+        ISettingsService settings)
     {
         _reasons = reasons;
+        _settings = settings;
         _cows = cows;
         _medicines = medicines;
         _whereHows = whereHows;
@@ -62,6 +65,13 @@ public sealed class KpiRowProvider : IKpiLookups
     }
 
     // ---- IKpiLookups ---------------------------------------------------
+
+    // Die Uhr liest nur der Provider; die Registry bekommt den Tag gereicht.
+    public DateTime Today => DateTime.Today;
+
+    // Client: MeadowDataLoader.EnsureLookupsAsync laedt die Einstellungen. Server: siehe
+    // /kpi/dashboard in KpiEvaluationEndpoints - dort muss der Cache eigens gewaermt werden.
+    public int BandageReminderDays => _settings.BandageRemovalReminderDays;
 
     public string CollarLabel(string cowId)
     {

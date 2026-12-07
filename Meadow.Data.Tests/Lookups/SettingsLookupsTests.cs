@@ -115,4 +115,13 @@ public class SettingsLookupsTests
 
         Assert.Equal(21, SettingsLookups.BandageRemovalReminderDays(settings));
     }
+
+    [Fact]
+    public void The_bandage_reminder_default_is_the_shared_constant()
+    {
+        Assert.Equal(14, SettingsLookups.DefaultBandageRemovalReminderDays);
+        Assert.Equal(
+            SettingsLookups.DefaultBandageRemovalReminderDays,
+            SettingsLookups.BandageRemovalReminderDays(new Dictionary<string, string>()));
+    }
 }

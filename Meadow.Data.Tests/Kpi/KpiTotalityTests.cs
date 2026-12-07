@@ -242,4 +242,25 @@ public class KpiTotalityTests
                 source.Tags.Count);
         }
     }
+
+    [Fact]
+    public void Every_grouping_but_none_has_a_label_of_its_own()
+    {
+        // KpiDefinitionSummary.GroupBy faellt fuer Unbekanntes auf "ohne Gruppierung" zurueck.
+        // Dialog_labels_are_unique merkt das nicht, solange nur EIN Member fehlt - dann steht im
+        // Dialog "Haeufigster Wert (ohne Gruppierung)" fuer eine Gruppierung, die es gibt.
+        var none = KpiDefinitionSummary.GroupBy(KpiGroupBy.None);
+
+        foreach (var groupBy in Enum.GetValues<KpiGroupBy>().Where(g => g != KpiGroupBy.None))
+        {
+            Assert.NotEqual(none, KpiDefinitionSummary.GroupBy(groupBy));
+        }
+    }
+
+    [Fact]
+    public void Grouping_by_claw_reads_the_claw_position_tag()
+    {
+        Assert.Equal(KpiTagKeys.ClawPosition, KpiTagKeys.ForGroupBy(KpiGroupBy.ClawPosition));
+        Assert.Equal("Klaue", KpiDefinitionSummary.GroupBy(KpiGroupBy.ClawPosition));
+    }
 }
