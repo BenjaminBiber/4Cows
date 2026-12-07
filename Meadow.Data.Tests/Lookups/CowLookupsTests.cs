@@ -179,13 +179,25 @@ public class CowLookupsTests
     }
 
     [Fact]
-    public void The_collar_number_keeps_matching_exactly_even_for_longer_terms()
+    public void From_three_digits_on_the_term_may_also_sit_anywhere_in_the_collar_number()
     {
-        // Vier Ziffern treffen die Halsbandnummer nur ganz, nie zur Haelfte.
-        var herd = Herd(Tagged("DE0815", 1234));
+        // Horizon liefert Halsbandnummern auch siebenstellig. Ab drei Ziffern
+        // wird das Halsband deshalb genauso durchsucht wie die Ohrmarke - der
+        // gemeldete Fall war "2026201", das hier nichts fand.
+        var herd = Herd(Tagged("DE0815", 2026201));
 
-        Assert.True(CowLookups.FilterFuncCow(herd, "DE0815", "1234"));
-        Assert.False(CowLookups.FilterFuncCow(herd, "DE0815", "123"));
+        Assert.True(CowLookups.FilterFuncCow(herd, "DE0815", "2026201"));
+        Assert.True(CowLookups.FilterFuncCow(herd, "DE0815", "6201"));
+        Assert.True(CowLookups.FilterFuncCow(herd, "DE0815", "202"));
+    }
+
+    [Fact]
+    public void Below_three_digits_the_collar_number_still_has_to_match_whole()
+    {
+        var herd = Herd(Tagged("DE0815", 2026201));
+
+        Assert.False(CowLookups.FilterFuncCow(herd, "DE0815", "20"));
+        Assert.False(CowLookups.FilterFuncCow(herd, "DE0815", "01"));
     }
 
     [Fact]
@@ -323,5 +335,21 @@ public class CowLookupsTests
         var herd = Herd(Promoted("guid-5", "DE0005", 5));
 
         Assert.Equal(new[] { "guid-5" }, CowLookups.SearchCows(herd, "DE0005").ToList());
+    }
+
+    [Fact]
+    public void The_search_lists_collar_hits_before_ear_tag_hits_and_each_cow_once()
+    {
+        // "2026201" ist hier einmal Halsbandnummer, steckt einmal in einer
+        // Ohrmarke und einmal in beidem. Gemeint ist meist das Halsband: es
+        // steht oben, auch wenn die Ohrmarken-Kuh die kleinere Nummer traegt.
+        var herd = Herd(
+            Tagged("DE 0920262017", 3),
+            Tagged("DE 0800000001", 2026201),
+            Tagged("DE 0012026201", 12026201));
+
+        Assert.Equal(
+            new[] { "DE 0800000001", "DE 0012026201", "DE 0920262017" },
+            CowLookups.SearchCows(herd, "2026201").ToList());
     }
 }

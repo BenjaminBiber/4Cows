@@ -113,15 +113,23 @@ public static class CowLookups
     public static IEnumerable<string> SearchCows(IReadOnlyDictionary<string, Cow> cows, string value)
     {
         IEnumerable<Cow> query = cows.Values.Where(c => !c.IsGone);
-        if (!string.IsNullOrEmpty(value))
+        if (string.IsNullOrEmpty(value))
         {
-            query = query.Where(c =>
-                (c.EarTagNumber != null && c.EarTagNumber.Contains(value, StringComparison.InvariantCultureIgnoreCase))
-                || c.CollarNumber.ToString().Contains(value)
-                || c.CowId.Contains(value, StringComparison.InvariantCultureIgnoreCase));
+            return query.OrderBy(c => c.CollarNumber).Select(c => c.CowId);
         }
 
-        return query.OrderBy(c => c.CollarNumber).Select(c => c.CowId);
+        // Halsband-Treffer zuerst, danach die Treffer ueber Ohrmarke oder
+        // Cow_ID - jede Kuh genau einmal, innerhalb der Gruppen nach Halsband.
+        return query
+            .Where(c =>
+                IsCollarHit(c, value)
+                || (c.EarTagNumber != null && c.EarTagNumber.Contains(value, StringComparison.InvariantCultureIgnoreCase))
+                || c.CowId.Contains(value, StringComparison.InvariantCultureIgnoreCase))
+            .OrderBy(c => !IsCollarHit(c, value))
+            .ThenBy(c => c.CollarNumber)
+            .Select(c => c.CowId);
+
+        static bool IsCollarHit(Cow c, string value) => c.CollarNumber.ToString().Contains(value);
     }
 
     // Ear-tag-only display for a Cow_ID: the real ear tag for identified cows, "Kalb" for a
@@ -165,17 +173,15 @@ public static class CowLookups
         var cow = cows[cowId];
         if (string.IsNullOrWhiteSpace(searchString))
             return true;
-        var search = searchString.ToLower();
-        var collar = cow.CollarNumber.ToString().ToLower();
-        var earTag = cow.EarTagNumber?.ToLower() ?? string.Empty;
-        if (searchString.Length < 3 && search == collar)
+        // Dieselbe Ziffernregel wie die Tabellen (CowNumberSearch): unter drei
+        // Zeichen nur die ganze Halsbandnummer, ab drei Halsband und Ohrmarke
+        // als Teilstring.
+        if (CowNumberSearch.MatchesCollar(searchString, cow.CollarNumber.ToString()))
         {
             return true;
         }
-        if ((searchString.Length >= 3 && earTag.Contains(search)) || collar == search)
-        {
-            return true;
-        }
-        return false;
+        var earTag = cow.EarTagNumber ?? string.Empty;
+        return CowNumberSearch.IsLongEnough(searchString)
+               && earTag.Contains(searchString, StringComparison.OrdinalIgnoreCase);
     }
 }
