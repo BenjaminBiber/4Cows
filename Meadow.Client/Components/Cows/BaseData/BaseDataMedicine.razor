@@ -143,10 +143,10 @@
             Template = row =>
                 @<text>
                     <MeadowIconButton Icon="MeadowIconName.Edit" Title="Medikament ändern"
-                                      OnClick="() => OpenEditDialog(row)" />
+                                      ShowSpinner="false" OnClick="() => OpenEditDialog(row)" />
                     <MeadowIconButton Icon="MeadowIconName.ArrowRight"
                                       Title="Mit einem anderen Medikament zusammenführen"
-                                      OnClick="() => OpenMergeDialog(row)" />
+                                      ShowSpinner="false" OnClick="() => OpenMergeDialog(row)" />
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="@DeleteTitle(row)"
                                       Danger="true" Disabled="@(!CanDelete(row))"
                                       OnClick="() => Delete(row)" />

@@ -36,13 +36,18 @@
                          Placeholder="KPI suchen…" AriaLabel="Kennzahlen durchsuchen" />
     </div>
 
-    <MeadowTable TItem="KPI" Items="FilteredKpis" Columns="_kpiColumns"
-                 RowKey="@(k => k.KPIId)"
-                 DefaultSortTitle="Sortierung"
-                 ShowMobileCards="false"
-                 IsLoading="@(!_kpisLoaded)"
-                 PagerLabel="KPIs pro Seite"
-                 EmptyText="@KpiEmptyText" />
+    @* Ein Wartezustand fuer alle Zeilenaktionen der KPI-Liste: Hoch/Runter
+       schreibt die Position ALLER KPIs neu, jede andere Aktion dazwischen
+       verdirbt die Reihenfolge. *@
+    <MeadowBusyScope>
+        <MeadowTable TItem="KPI" Items="FilteredKpis" Columns="_kpiColumns"
+                     RowKey="@(k => k.KPIId)"
+                     DefaultSortTitle="Sortierung"
+                     ShowMobileCards="false"
+                     IsLoading="@(!_kpisLoaded)"
+                     PagerLabel="KPIs pro Seite"
+                     EmptyText="@KpiEmptyText" />
+    </MeadowBusyScope>
 
     <div class="mw-table-foot">
         <button type="button" class="mw-btn mw-btn--primary"
@@ -229,9 +234,9 @@ else
         </p>
 
         <div class="mw-table-foot">
-            <button type="button" class="mw-btn mw-btn--primary" @onclick="SaveFallback">
+            <MeadowButton Variant="MeadowButtonVariant.Primary" OnClick="SaveFallback">
                 Speichern
-            </button>
+            </MeadowButton>
         </div>
     </div>
 
@@ -250,9 +255,9 @@ else
         </p>
 
         <div class="mw-table-foot">
-            <button type="button" class="mw-btn mw-btn--primary" @onclick="SaveBandageReminderDays">
+            <MeadowButton Variant="MeadowButtonVariant.Primary" OnClick="SaveBandageReminderDays">
                 Speichern
-            </button>
+            </MeadowButton>
         </div>
     </div>
 
@@ -559,9 +564,9 @@ else
                                       Disabled="@(!CanReorder || IsLast(kpi))"
                                       OnClick="() => MoveAsync(kpi, 1)" />
                     <MeadowIconButton Icon="MeadowIconName.Plus" Title="KPI duplizieren"
-                                      OnClick="() => DuplicateKpi(kpi)" />
+                                      ShowSpinner="false" OnClick="() => DuplicateKpi(kpi)" />
                     <MeadowIconButton Icon="MeadowIconName.Edit" Title="KPI bearbeiten"
-                                      OnClick="() => OpenKpiDialog(kpi)" />
+                                      ShowSpinner="false" OnClick="() => OpenKpiDialog(kpi)" />
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="KPI löschen"
                                       Danger="true" OnClick="() => DeleteKpi(kpi)" />
                 </text>
