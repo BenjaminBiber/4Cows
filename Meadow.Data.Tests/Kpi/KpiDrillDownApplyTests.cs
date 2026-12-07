@@ -224,4 +224,83 @@ public class KpiDrillDownApplyTests
         Assert.Equal(new[] { "11" }, filter.Cows);
         Assert.Equal(DateRange.Days30, filter.Range);
     }
+
+    // ---- Rundreise Verbaende: Kachel -> Link -> Seite ------------------
+
+    private sealed class FakeNavAt : NavigationManager
+    {
+        public FakeNavAt(string href) => Initialize("http://localhost/", "http://localhost/" + href);
+    }
+
+    private static ClawTreatment BandageClaw(
+        int id, string cow, DateTime date,
+        bool lv = false, bool lh = false, bool rv = false, bool rh = false,
+        int? lvFinding = null, bool rhBlock = false, bool removed = false)
+        => new(id, cow, date,
+            lvFinding, lv, false,
+            null, lh, false,
+            null, rv, false,
+            null, rh, rhBlock,
+            removed);
+
+    public static TheoryData<string, KpiDefinition> BandageDefinitions()
+    {
+        KpiDefinition With(string key, string value, KpiTimeframe timeframe = KpiTimeframe.All)
+            => new()
+            {
+                Source = KpiSourceId.Bandage,
+                Timeframe = timeframe,
+                Filters = { [key] = new List<string> { value } }
+            };
+
+        return new TheoryData<string, KpiDefinition>
+        {
+            { "alle", new KpiDefinition { Source = KpiSourceId.Bandage } },
+            { "alle 7 Tage", new KpiDefinition { Source = KpiSourceId.Bandage, Timeframe = KpiTimeframe.Days7 } },
+            { "offen", With(KpiTagKeys.BandageStatus, KpiFlags.BandageOpen) },
+            { "entfernt", With(KpiTagKeys.BandageStatus, KpiFlags.BandageRemoved) },
+            { "ueberfaellig", With(KpiTagKeys.BandageOverdue, KpiFlags.Overdue) },
+            { "nicht ueberfaellig", With(KpiTagKeys.BandageOverdue, KpiFlags.NotOverdue) },
+            { "klaue RH", With(KpiTagKeys.ClawPosition, "RH") },
+            { "befund", With(KpiTagKeys.ClawFinding, "Mortellaro") },
+            { "klotz", With(KpiTagKeys.Block, KpiFlags.WithBlock) },
+            { "kuh 11 / 30 Tage", With(KpiTagKeys.Cow, "11", KpiTimeframe.Days30) }
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(BandageDefinitions))]
+    public void The_bandage_tile_and_the_bandage_page_count_the_same_bandages(
+        string name, KpiDefinition definition)
+    {
+        // DateRanges.Matches auf der Seite liest die Uhr selbst, also rechnet auch die Kachel
+        // mit dem echten heute.
+        var today = DateTime.Today;
+        var lookups = new FakeKpiLookups { Today = today, BandageReminderDays = 14 };
+        lookups.Collars["c1"] = "11";
+        lookups.Collars["c2"] = "22";
+        lookups.ClawFindings[1] = "Mortellaro";
+        lookups.ClawTreatmentList.Add(BandageClaw(1, "c1", today.AddDays(-20), lv: true, rh: true, lvFinding: 1, rhBlock: true));
+        lookups.ClawTreatmentList.Add(BandageClaw(2, "c2", today.AddDays(-3), rv: true));
+        lookups.ClawTreatmentList.Add(BandageClaw(3, "c1", today.AddDays(-40), lh: true, removed: true));
+        lookups.ClawTreatmentList.Add(BandageClaw(4, "c2", today.AddDays(-5)));
+
+        var source = KpiSourceRegistry.Find(KpiSourceId.Bandage)!;
+        var tile = KpiEvaluator.Evaluate(definition, source, source.BuildRows(lookups), today);
+
+        var href = KpiDrillDownUrl.Build(new KpiTileModel
+        {
+            Kpi = new KPI { Kind = (int)KpiKind.Builder, Definition = KpiDefinition.Serialize(definition) },
+            Result = tile
+        });
+
+        var filter = new BandageTableFilter();
+        KpiDrillDown.ApplyTo(filter, new FakeNavAt(href));
+
+        var shown = BandagedClaw.ProjectAll(lookups.ClawTreatmentList, lookups.ClawFindingName)
+            .Count(r => filter.Matches(r, lookups.CollarLabel(r.CowId), lookups.BandageReminderDays, today));
+
+        Assert.True(tile.Number.HasValue, name);
+        Assert.Equal((int)tile.Number.Value, shown);
+    }
 }

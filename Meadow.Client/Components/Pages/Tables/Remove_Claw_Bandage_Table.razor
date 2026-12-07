@@ -6,6 +6,7 @@
 @using Meadow.Client.Components.Services
 @using Meadow.Client.Services
 @using Meadow.Shared.Lookups
+@using Meadow.Shared.Kpi
 
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -17,14 +18,45 @@
 @inject IClawFindingService clawFindingService
 @inject ICowService cowService
 @inject ISettingsService Settings
+@inject NavigationManager Nav
 
 <MeadowToolbar>
     <Left>
-        <MeadowSearchBox Value="@_search" ValueChanged="OnSearchChanged"
+        <MeadowSearchBox Value="@_filter.Search" ValueChanged="OnSearchChanged"
                          AriaLabel="Verbände durchsuchen" />
-        <MeadowChip Label="@OverdueLabel" Selected="_onlyOverdue" OnClick="ToggleOverdue" />
+        <MeadowChip Label="Nur überfällig" Selected="_filter.OnlyOverdue" OnClick="ToggleOverdue" />
+        @if (_filter.HasAny)
+        {
+            <span class="mw-result-count mw-only-desktop">@CountText</span>
+        }
     </Left>
     <Right>
+        <MeadowFilterPopover Open="_filterOpen" ShowReset="@(_filter.ActiveCount > 0)"
+                             CountText="@($"{CountText} Verbände")"
+                             OnClose="CloseFilter" OnReset="ResetFilter">
+            <Trigger>
+                <MeadowFilterButton ActiveCount="_filter.ActiveCount" Open="_filterOpen"
+                                    OnClick="ToggleFilter" />
+            </Trigger>
+            <ChildContent>
+                <MeadowSingleSelect Label="Status" Options="FlagStates.BandageStatusLabels"
+                                    Value="@_filter.Status" ValueChanged="OnStatusChanged" />
+                <MeadowSingleSelect Label="Überfällig" Options="FlagStates.OverdueLabels"
+                                    Value="@_filter.Overdue" ValueChanged="OnOverdueChanged" />
+                <MeadowMultiSelect Label="Klaue" Options="PositionOptions"
+                                   Selected="_filter.Positions" SelectionChanged="Apply" />
+                <MeadowMultiSelect Label="Befund" Options="FindingOptions"
+                                   Selected="_filter.Findings" SelectionChanged="Apply" />
+                <MeadowSingleSelect Label="Klotz" Options="FlagStates.BlockLabels"
+                                    Value="@_filter.Block" ValueChanged="OnBlockChanged" />
+                <MeadowMultiSelect Label="Kuh (Halsband)" Options="CowOptions"
+                                   Selected="_filter.Cows" SelectionChanged="Apply" />
+                <MeadowSingleSelect Label="Zeitraum" Options="DateRanges.Labels"
+                                    Value="@DateRanges.ToLabel(_filter.Range)"
+                                    ValueChanged="OnRangeChanged" />
+            </ChildContent>
+        </MeadowFilterPopover>
+
         <button type="button" class="mw-btn mw-btn--primary mw-only-desktop" @onclick="AddTreatment">
             <MeadowIcon Name="MeadowIconName.Plus" Size="20" />
             <span>Neue Behandlung</span>
@@ -50,10 +82,10 @@
         <div class="mw-selbar__actions">
             @* Bei komplett weggefilterter Liste bliebe sonst ein
                "Alle 0 auswählen" stehen, das nichts tut. *@
-            @if (_rows.Count > 0 && !AllFilteredSelected)
+            @if (SelectableRows.Any() && !AllFilteredSelected)
             {
                 <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
-                        @onclick="SelectAllFiltered">Alle @_rows.Count auswählen</button>
+                        @onclick="SelectAllFiltered">Alle @SelectableRows.Count() auswählen</button>
             }
             <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
                     @onclick="ClearSelection">Auswahl aufheben</button>
@@ -70,18 +102,21 @@
              DefaultSortTitle="Tage" DefaultSortDescending="true"
              PagerLabel="Verbände pro Seite"
              MoreLabel="Weitere Verbände laden"
-             EmptyText="Keine offenen Verbände gefunden.">
+             EmptyText="@EmptyText">
     <MobileCard Context="row">
         <div class="@(IsSelected(row) ? "mw-row-card mw-row-card--selected" : "mw-row-card")">
             <div class="mw-row-card__top">
                 @* Nur der Titel ist der Link - die Karte traegt darunter
                    Aktionsknoepfe, ein Knopf in einem Link waere ungueltiges
                    Markup. *@
-                <input type="checkbox" class="mw-row-check" checked="@IsSelected(row)"
-                       @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
+                @if (!row.IsRemoved)
+                {
+                    <input type="checkbox" class="mw-row-check" checked="@IsSelected(row)"
+                           @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
+                }
                 <a class="mw-row-card__title mw-cell-link"
                    href="@MeadowRoutes.CowDetailFor(row.CowId)">Nr. @Collar(row)</a>
-                <MeadowDayChip Days="row.Days" OverdueFrom="Settings.BandageRemovalReminderDays" />
+                @DaysCell(row)
             </div>
             <span class="mw-row-card__code">@EarTag(row)</span>
             <div class="mw-row-card__meta">
@@ -91,8 +126,11 @@
             <div class="mw-row-card__actions">
                 <button type="button" class="mw-btn mw-btn--ghost mw-btn--sm"
                         @onclick="() => OpenTreatment(row)">Öffnen</button>
-                <button type="button" class="mw-btn mw-btn--primary mw-btn--sm"
-                        @onclick="() => RemoveBandage(row)">Entfernen</button>
+                @if (!row.IsRemoved)
+                {
+                    <button type="button" class="mw-btn mw-btn--primary mw-btn--sm"
+                            @onclick="() => RemoveBandage(row)">Entfernen</button>
+                }
             </div>
         </div>
     </MobileCard>
@@ -106,10 +144,10 @@
     private List<BandagedClaw> _rows = new();
     private List<MeadowColumn<BandagedClaw>> _columns = new();
 
-    private string _search = "";
-    private bool _onlyOverdue;
+    private readonly BandageTableFilter _filter = new();
+    private bool _filterOpen;
 
-    private string OverdueLabel => "Nur überfällig";
+    private int ReminderDays => Settings.BandageRemovalReminderDays;
 
     /// <summary>Noch keine Daten - siehe MeadowTable.IsLoading.</summary>
 
@@ -122,6 +160,11 @@
         // dieser Route war die Seite deshalb immer leer.
         await Data.EnsureClawTreatmentsAsync();
         _loaded = true;
+
+        // Eine KPI-Kachel verlinkt mit ihren Filtern hierher. ApplyTo mutiert _filter, also
+        // leuchten Badge, Zuruecksetzen und Trefferzahl von selbst auf.
+        KpiDrillDown.ApplyTo(_filter, Nav);
+
         Rebuild();
         BuildColumns();
 
@@ -172,14 +215,16 @@
 
     private void Rebuild()
     {
-        _all = BandagedClaw.Project(
-            clawTreatmentService.GetClawTreatmentsWithBandage(),
+        // ALLE Verbaende, auch entfernte - welche sichtbar sind, entscheidet _filter.Status
+        // (Vorgabe "Offen"). Dieselbe Projektion wie die KPI-Quelle "Verbaende".
+        _all = BandagedClaw.ProjectAll(
+            clawTreatmentService.Treatments.Values,
             clawFindingService.GetNameById).ToList();
 
-        // Eine woanders entfernte oder bearbeitete Behandlung darf nicht als
-        // Karteileiche in der Auswahl haengenbleiben - sonst zaehlt die
+        // Nur offene sind auswaehlbar. Eine woanders entfernte oder bearbeitete Behandlung darf
+        // nicht als Karteileiche in der Auswahl haengenbleiben - sonst zaehlt die
         // Leiste Verbaende mit, die es nicht mehr gibt.
-        _selected.IntersectWith(_all.Select(r => r.TreatmentId));
+        _selected.IntersectWith(_all.Where(r => !r.IsRemoved).Select(r => r.TreatmentId));
 
         Apply();
     }
@@ -201,9 +246,12 @@
         new MeadowColumn<BandagedClaw>
         {
             Width = "44px",
-            Template = row =>
-                @<input type="checkbox" class="mw-row-check" checked="@IsSelected(row)"
-                        @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
+            // Entfernte Verbaende bekommen kein Kaestchen - es gibt nichts mehr zu entfernen.
+            Template = row => @<text>@if (!row.IsRemoved)
+                {
+                    <input type="checkbox" class="mw-row-check" checked="@IsSelected(row)"
+                           @onchange="() => ToggleRow(row)" aria-label="@SelectLabel(row)" />
+                }</text>
         },
         new MeadowColumn<BandagedClaw>
         {
@@ -238,9 +286,10 @@
         new MeadowColumn<BandagedClaw>
         {
             Title = "Tage",
-            Text = r => $"{r.Days} Tage",
-            SortBy = r => r.Days,
-            Template = row => @<MeadowDayChip Days="row.Days" OverdueFrom="Settings.BandageRemovalReminderDays" />
+            Text = r => r.IsRemoved ? "entfernt" : $"{r.Days} Tage",
+            // Entfernte ans Ende der absteigenden Vorgabesortierung.
+            SortBy = r => r.IsRemoved ? -1 : r.Days,
+            Template = row => DaysCell(row)
         },
         new MeadowColumn<BandagedClaw>
         {
@@ -249,8 +298,11 @@
                 @<text>
                     <button type="button" class="mw-btn mw-btn--sm mw-btn--ghost"
                             @onclick="() => OpenTreatment(row)">Behandlung öffnen</button>
-                    <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                            @onclick="() => RemoveBandage(row)">Entfernen</button>
+                    @if (!row.IsRemoved)
+                    {
+                        <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
+                                @onclick="() => RemoveBandage(row)">Entfernen</button>
+                    }
                 </text>
         }
     };
@@ -271,13 +323,54 @@
 
     private string EarTag(BandagedClaw r) => cowService.GetEarTagDisplay(r.CowId);
 
+    /// <summary>
+    /// Offen: Tage seit dem Anlegen, rot ab der Erinnerungsgrenze. Entfernt: nur die Marke -
+    /// wann der Verband abgenommen wurde, speichert die Datenbank nicht.
+    /// </summary>
+    private RenderFragment DaysCell(BandagedClaw row)
+    {
+        if (row.IsRemoved)
+        {
+            return @<span class="mw-tag mw-tag--removed">entfernt</span>;
+        }
+
+        return @<MeadowDayChip Days="row.Days" OverdueFrom="ReminderDays" />;
+    }
+
+    private string EmptyText => _filter.Status == KpiFlags.BandageOpen
+        ? "Keine offenen Verbände gefunden."
+        : "Keine Verbände gefunden.";
+
     // ---- Filter -------------------------------------------------------
+
+    private static readonly IReadOnlyList<string> PositionOptions
+        = HoofPositions.All.Select(p => p.ToString()).ToList();
+
+    private IReadOnlyList<string> FindingOptions => _all
+        .Select(r => r.Finding)
+        .Where(f => f.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(f => f, StringComparer.CurrentCulture)
+        .ToList();
+
+    /// <summary>Numerisch sortiert - alphabetisch stuende 104 vor 21.</summary>
+    private IReadOnlyList<string> CowOptions => _all
+        .Select(Collar)
+        .Where(c => c != "–")
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(c => int.TryParse(c, out var number) ? number : int.MaxValue)
+        .ToList();
+
+    /// <summary>"3 von 12" - der Nenner ist die Menge im gewaehlten Status, sonst stuenden
+    /// bei "Offen" alle entfernten Verbaende mit im Nenner.</summary>
+    private string CountText
+        => $"{_rows.Count} von {_all.Count(r => FlagStates.Matches(_filter.Status, r.IsRemoved, KpiFlags.BandageRemoved))}";
 
     private void Apply()
     {
         IEnumerable<BandagedClaw> query = _all;
 
-        var search = _search.Trim();
+        var search = _filter.Search.Trim();
         if (search.Length > 0)
         {
             query = query.Where(r => TableSearch.Matches(
@@ -285,10 +378,9 @@
                 $"{r.Position} {HoofPositions.SideLabel(r.Position)} {r.Finding}"));
         }
 
-        if (_onlyOverdue)
-        {
-            query = query.Where(r => r.IsOverdue(Settings.BandageRemovalReminderDays, DateTime.Today));
-        }
+        // Dieselben Regeln wie die KPI-Quelle "Verbaende" - siehe BandageTableFilter.Matches.
+        var today = DateTime.Today;
+        query = query.Where(r => _filter.Matches(r, Collar(r), ReminderDays, today));
 
         _rows = query.ToList();
 
@@ -300,13 +392,47 @@
 
     private void OnSearchChanged(string value)
     {
-        _search = value;
+        _filter.Search = value;
         Apply();
     }
 
     private void ToggleOverdue()
     {
-        _onlyOverdue = !_onlyOverdue;
+        _filter.Overdue = _filter.OnlyOverdue ? FlagStates.Any : KpiFlags.Overdue;
+        Apply();
+    }
+
+    private void OnStatusChanged(string value)
+    {
+        _filter.Status = value;
+        Apply();
+    }
+
+    private void OnOverdueChanged(string value)
+    {
+        _filter.Overdue = value;
+        Apply();
+    }
+
+    private void OnBlockChanged(string value)
+    {
+        _filter.Block = value;
+        Apply();
+    }
+
+    private void OnRangeChanged(string label)
+    {
+        _filter.Range = DateRanges.Parse(label);
+        Apply();
+    }
+
+    private void ToggleFilter() => _filterOpen = !_filterOpen;
+
+    private void CloseFilter() => _filterOpen = false;
+
+    private void ResetFilter()
+    {
+        _filter.Reset();
         Apply();
     }
 
@@ -318,7 +444,7 @@
     // Datentyp statt in Logik, die an zwei Stellen stimmen muesste.
     private readonly HashSet<int> _selected = new();
 
-    private bool IsSelected(BandagedClaw row) => _selected.Contains(row.TreatmentId);
+    private bool IsSelected(BandagedClaw row) => !row.IsRemoved && _selected.Contains(row.TreatmentId);
 
     /// <summary>
     /// Zwei Zustaende an derselben Zeile: ausgewaehlt und noch nicht
@@ -340,6 +466,12 @@
 
     private void ToggleRow(BandagedClaw row)
     {
+        // Entfernte Verbaende sind nicht auswaehlbar - es gibt nichts mehr zu entfernen.
+        if (row.IsRemoved)
+        {
+            return;
+        }
+
         // Remove meldet, ob etwas drin war - spart das vorherige Contains.
         if (!_selected.Remove(row.TreatmentId))
         {
@@ -355,7 +487,9 @@
 
     private int HiddenSelectedCount => SelectedRows.Count - _rows.Count(IsSelected);
 
-    private bool AllFilteredSelected => _rows.Count > 0 && _rows.All(IsSelected);
+    private IEnumerable<BandagedClaw> SelectableRows => _rows.Where(r => !r.IsRemoved);
+
+    private bool AllFilteredSelected => SelectableRows.Any() && SelectableRows.All(IsSelected);
 
     private string SelectionText
     {
@@ -378,7 +512,7 @@
 
     private void SelectAllFiltered()
     {
-        foreach (var row in _rows)
+        foreach (var row in SelectableRows)
         {
             _selected.Add(row.TreatmentId);
         }
@@ -449,6 +583,11 @@
 
     private async Task RemoveBandage(BandagedClaw row)
     {
+        if (row.IsRemoved)
+        {
+            return;
+        }
+
         // RemoveBandageAsync legt das eine IsBandageRemoved der ganzen
         // Behandlung um. Bei mehreren bandagierten Klauen verschwinden
         // deshalb alle - das muss vorher dastehen. Bisher gab es hier
