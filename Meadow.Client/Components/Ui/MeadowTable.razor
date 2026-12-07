@@ -239,6 +239,13 @@ else
     [Parameter] public bool DefaultSortDescending { get; set; }
     [Parameter] public bool Sortable { get; set; } = true;
 
+    /// <summary>
+    /// Zeilen, die vor jeder Spaltensortierung oben stehen - die
+    /// Halsband-Treffer einer Ziffernsuche (TableSearch.IsCollarHit). Siehe
+    /// <see cref="MeadowTableOrder"/>.
+    /// </summary>
+    [Parameter] public Func<TItem, bool>? PinToTop { get; set; }
+
     [Parameter] public int PageSize { get; set; } = 25;
     [Parameter] public int[] PageSizeOptions { get; set; } = { 25, 50, 100 };
     [Parameter] public bool ShowPager { get; set; } = true;
@@ -291,20 +298,11 @@ else
 
     private void Rebuild()
     {
-        IEnumerable<TItem> query = Items;
-
         var column = Columns.FirstOrDefault(c => c.Title == _sortTitle && c.SortBy is not null);
-        if (Sortable && column?.SortBy is not null)
-        {
-            // Nulls immer hinten, in beide Richtungen.
-            query = _sortDescending
-                ? query.OrderBy(i => column.SortBy(i) is null)
-                       .ThenByDescending(column.SortBy)
-                : query.OrderBy(i => column.SortBy(i) is null)
-                       .ThenBy(column.SortBy);
-        }
+        var sortBy = Sortable ? column?.SortBy : null;
 
-        _sorted = query.ToList();
+        // Angeheftete Zeilen zuerst, dann die Spalte; Nulls immer hinten.
+        _sorted = MeadowTableOrder.Sort(Items, sortBy, _sortDescending, PinToTop);
         PageCount = ShowPager && _pageSize > 0
             ? Math.Max(1, (int)Math.Ceiling(_sorted.Count / (double)_pageSize))
             : 1;

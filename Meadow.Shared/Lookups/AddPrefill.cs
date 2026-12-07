@@ -13,8 +13,9 @@ namespace Meadow.Shared.Lookups;
 /// </summary>
 public sealed record AddPrefill(string? CowId, int? CollarNumber)
 {
-    // Wie TableSearch.EarTagMinDigits im Client: bis drei Ziffern ist eine
-    // reine Ziffernsuche eine Halsbandnummer, ab vier eine Ohrmarke.
+    // Nur fuer den Fall OHNE Treffer: bis drei Ziffern wird eine reine
+    // Ziffernsuche als Halsbandnummer vorbelegt, laengere als Ohrmarke
+    // gesucht. Mit Treffern gilt die Regel aus CowNumberSearch (Identifies).
     private const int MaxCollarDigits = 3;
 
     /// <summary>
@@ -78,10 +79,19 @@ public sealed record AddPrefill(string? CowId, int? CollarNumber)
     private static AddPrefill ForCow(Cow cow)
         => new(cow.CowId, cow.CollarNumber > 0 ? cow.CollarNumber : null);
 
+    // Dieselbe Ziffernregel wie die Tabellensuche (CowNumberSearch): eine
+    // kurze Zahl meint nur das ganze Halsband, ab drei Ziffern Halsband oder
+    // Ohrmarke - auch ein siebenstelliges Horizon-Halsband wie 2026201.
     private static bool Identifies(Cow cow, string search)
-        => IsCollarSearch(search, out var collar)
-            ? cow.CollarNumber == collar
-            : EarTagContains(cow, search);
+    {
+        if (CowNumberSearch.MatchesCollar(search, cow.CollarNumber.ToString()))
+        {
+            return true;
+        }
+
+        var shortNumber = CowNumberSearch.IsNumeric(search) && !CowNumberSearch.IsLongEnough(search);
+        return !shortNumber && EarTagContains(cow, search);
+    }
 
     private static bool IsCollarSearch(string search, out int collar)
     {

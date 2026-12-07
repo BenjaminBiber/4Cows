@@ -25,6 +25,7 @@
 </MeadowToolbar>
 
 <MeadowTable TItem="Cow" Items="_rows" Columns="_columns"
+             PinToTop="@(r => TableSearch.IsCollarHit(_search, r.CollarNumber.ToString()))"
              RowKey="@(c => c.CowId)"
              Class="mw-table-wrap--dense" ShowMobileCards="false"
              DefaultSortTitle="Halsbandnummer"
