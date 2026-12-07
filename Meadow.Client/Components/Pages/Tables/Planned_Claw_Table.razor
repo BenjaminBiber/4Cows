@@ -109,8 +109,8 @@
             <div class="mw-row-card__actions">
                 <button type="button" class="mw-btn mw-btn--sm mw-btn--ghost"
                         @onclick="() => OpenTreatment(row)">Öffnen</button>
-                <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                        @onclick="() => Complete(row)">Abschließen</button>
+                <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                              OnClick="() => Complete(row)">Abschließen</MeadowButton>
                 @* Die Desktop-Zeile hat drei Aktionen; ohne diese waere das
                    Entfernen mobil nicht erreichbar. *@
                 <MeadowIconButton Icon="MeadowIconName.Trash" Title="Planung entfernen"
@@ -248,8 +248,8 @@
                 @<text>
                     <button type="button" class="mw-btn mw-btn--sm mw-btn--ghost"
                             @onclick="() => OpenTreatment(row)">Öffnen</button>
-                    <button type="button" class="mw-btn mw-btn--sm mw-btn--primary"
-                            @onclick="() => Complete(row)">Abschließen</button>
+                    <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Small"
+                                  OnClick="() => Complete(row)">Abschließen</MeadowButton>
                     <MeadowIconButton Icon="MeadowIconName.Trash" Title="Behandlung entfernen"
                                       Danger="true" OnClick="() => Remove(row)" />
                 </text>

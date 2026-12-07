@@ -74,15 +74,15 @@ else
                 <div class="mw-row-card__actions">
                     <button type="button" class="mw-btn mw-btn--primary mw-btn--sm"
                             @onclick="() => AddDose(run)">Gabe erfassen</button>
-                    <button type="button" class="mw-btn mw-btn--plain mw-btn--sm"
-                            @onclick="() => Cancel(run)">Abbrechen</button>
+                    <MeadowButton Variant="MeadowButtonVariant.Plain" Size="MeadowButtonSize.Small"
+                                  OnClick="() => Cancel(run)">Abbrechen</MeadowButton>
                 </div>
             }
             else if (run.Status == TreatmentPlanRunStatus.Cancelled)
             {
                 <div class="mw-row-card__actions">
-                    <button type="button" class="mw-btn mw-btn--plain mw-btn--sm"
-                            @onclick="() => Revoke(run)">Abbruch zurücknehmen</button>
+                    <MeadowButton Variant="MeadowButtonVariant.Plain" Size="MeadowButtonSize.Small"
+                                  OnClick="() => Revoke(run)">Abbruch zurücknehmen</MeadowButton>
                 </div>
             }
         </div>
