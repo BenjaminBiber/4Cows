@@ -1,4 +1,5 @@
 using System.Text;
+using Meadow.Shared.Lookups;
 using Meadow.Shared.Models;
 
 namespace Meadow.Shared.Kpi;
@@ -157,7 +158,7 @@ public static class KpiSqlBuilder
         // flat columns plus two synthetic states, and one treatment carrying the same finding on
         // two claws must count ONCE. UNION (not UNION ALL) over (id, label) pairs is exactly that
         // per-row de-duplication.
-        if (definition.GroupBy == KpiGroupBy.ClawFinding)
+        if (definition.GroupBy == KpiGroupBy.ClawFinding && source.Id == KpiSourceId.ClawTreatment)
         {
             return ClawFindingRanking(table, joins, conditions);
         }
@@ -284,10 +285,10 @@ public static class KpiSqlBuilder
     {
         switch (key)
         {
-            case KpiTagKeys.ClawFinding:
+            case KpiTagKeys.ClawFinding when sourceId == KpiSourceId.ClawTreatment:
                 return ClawFindingCondition(values, joins);
 
-            case KpiTagKeys.ClawPosition:
+            case KpiTagKeys.ClawPosition when sourceId == KpiSourceId.PlannedClawTreatment:
             {
                 // Planned_Claw_Treatment: hier sind die Claw_Finding_*-Spalten bool und ohne
                 // _ID-Suffix, es gibt also nichts nachzuschlagen.
@@ -389,6 +390,29 @@ public static class KpiSqlBuilder
             case KpiTagKeys.Treated:
                 return $"CASE WHEN {Alias}.IsTreatet THEN {Literal(KpiFlags.Treated)} ELSE {Literal(KpiFlags.NotTreated)} END";
 
+            // Quelle Verbaende: die abgeleitete Tabelle (BandageRows) hat EINE Klaue je Zeile.
+            case KpiTagKeys.ClawPosition when sourceId == KpiSourceId.Bandage:
+                return $"{Alias}.Claw";
+
+            case KpiTagKeys.ClawFinding when sourceId == KpiSourceId.Bandage:
+                Join(joins, $"LEFT JOIN Claw_Finding cf ON {Alias}.Claw_Finding_ID = cf.Claw_Finding_ID");
+                return "cf.Claw_Finding_Name";
+
+            case KpiTagKeys.BandageStatus:
+                return $"CASE WHEN {Alias}.IsBandageRemoved THEN {Literal(KpiFlags.BandageRemoved)} "
+                       + $"ELSE {Literal(KpiFlags.BandageOpen)} END";
+
+            case KpiTagKeys.BandageOverdue:
+                // DATEDIFF vergleicht nur die Datumsteile - dieselbe Tagesebene wie
+                // ClawTreatmentExtensions.BandageIsOverdue.
+                return $"CASE WHEN NOT {Alias}.IsBandageRemoved "
+                       + $"AND DATEDIFF(CURDATE(), {Alias}.Treatment_Date) >= {ReminderDays()} "
+                       + $"THEN {Literal(KpiFlags.Overdue)} ELSE {Literal(KpiFlags.NotOverdue)} END";
+
+            case KpiTagKeys.Block:
+                return $"CASE WHEN {Alias}.Block THEN {Literal(KpiFlags.WithBlock)} "
+                       + $"ELSE {Literal(KpiFlags.WithoutBlock)} END";
+
             default:
                 return null;
         }
@@ -440,8 +464,44 @@ public static class KpiSqlBuilder
             $"{Alias}.Treatment_Date", null),
 
         // Cow has no date column at all, and its own key is the cow id.
-        _ => new SourceTable("Cow", $"{Alias}.Cow_ID", $"{Alias}.Cow_ID", null, null)
+        KpiSourceId.Cow => new SourceTable("Cow", $"{Alias}.Cow_ID", $"{Alias}.Cow_ID", null, null),
+
+        // Keine echte Tabelle: eine Zeile je bandagierter Klaue. IdColumn ist hier nicht eindeutig
+        // (zwei Klauen derselben Behandlung) - gebraucht wird sie nur von ClawFindingRanking, und
+        // das laeuft fuer diese Quelle nicht.
+        KpiSourceId.Bandage => new SourceTable(
+            BandageRows(), $"{Alias}.Claw_Treatment_ID", $"{Alias}.Ear_Tag_Number",
+            $"{Alias}.Treatment_Date", null),
+
+        // Frueher "_ => Cow": eine neue Quelle ohne eigenen Zweig haette still Kuehe gezaehlt.
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(id), id, "Für diese KPI-Quelle gibt es keine Tabelle.")
     };
+
+    /// <summary>
+    /// Die Verbaende als Tabelle: UNION ALL ueber die vier Klauen, je Zweig nur die Zeilen mit
+    /// Verband an dieser Klaue. Gleiche Menge wie ClawTreatment.Bandages(). Danach laufen
+    /// Aggregate und Ranking unveraendert ueber den Alias t.
+    /// </summary>
+    private static string BandageRows()
+    {
+        var branches = HoofPositions.All.Select(p =>
+            "SELECT Claw_Treatment_ID, Ear_Tag_Number, Treatment_Date, IsBandageRemoved, "
+            + $"'{p}' AS Claw, Claw_Finding_{p}_ID AS Claw_Finding_ID, Block_{p} AS Block "
+            + $"FROM Claw_Treatment WHERE Bandage_{p}");
+
+        return "(" + string.Join($"{Environment.NewLine}        UNION ALL ", branches) + ")";
+    }
+
+    /// <summary>
+    /// BandageRemovalReminderDays LIVE aus AppSetting, nicht beim Generieren eingebacken - sonst
+    /// veraltete das Skript, sobald jemand die Einstellung aendert. Fehlend, leer, 0, negativ oder
+    /// nicht numerisch ergibt wie SettingsLookups die Vorgabe. MAX macht aus "keine Zeile" NULL.
+    /// </summary>
+    private static string ReminderDays()
+        => "(SELECT COALESCE(MAX(NULLIF(GREATEST(CAST(s.SettingValue AS SIGNED), 0), 0)), "
+           + $"{SettingsLookups.DefaultBandageRemovalReminderDays}) "
+           + $"FROM AppSetting s WHERE s.SettingKey = {Literal(AppSetting.BandageRemovalReminderDaysKey)})";
 
     /// <summary>
     /// The udder foreign key is spelled differently in the two tables that have one:

@@ -449,4 +449,87 @@ public class KpiSqlBuilderTests
 
         return count;
     }
+
+    // ---- Quelle Verbaende ----------------------------------------------
+
+    private static KpiDefinition Bandage(params (string Key, string[] Values)[] filters)
+    {
+        var definition = new KpiDefinition { Source = KpiSourceId.Bandage };
+        foreach (var (key, values) in filters)
+        {
+            definition.Filters[key] = values.ToList();
+        }
+
+        return definition;
+    }
+
+    [Fact]
+    public void Bandages_read_one_row_per_bandaged_claw()
+    {
+        var sql = Sql(Bandage());
+
+        Assert.Equal(3, sql.Split("UNION ALL").Length - 1);
+        Assert.Contains("FROM Claw_Treatment WHERE Bandage_LV", sql);
+        Assert.Contains("'RH' AS Claw, Claw_Finding_RH_ID AS Claw_Finding_ID, Block_RH AS Block", sql);
+        Assert.Contains(") t", sql);
+        Assert.Contains("FORMAT(COUNT(*), 0, 'de_DE')", sql);
+    }
+
+    [Fact]
+    public void Bandage_status_is_an_open_or_removed_pair()
+    {
+        var sql = Sql(Bandage((KpiTagKeys.BandageStatus, new[] { KpiFlags.BandageOpen })));
+
+        Assert.Contains("CASE WHEN t.IsBandageRemoved THEN 'Entfernt' ELSE 'Offen' END = 'Offen'", sql);
+    }
+
+    [Fact]
+    public void Bandage_overdue_reads_the_reminder_days_live_from_the_settings()
+    {
+        var sql = Sql(Bandage((KpiTagKeys.BandageOverdue, new[] { KpiFlags.Overdue })));
+
+        Assert.Contains("NOT t.IsBandageRemoved AND DATEDIFF(CURDATE(), t.Treatment_Date) >= (SELECT", sql);
+        Assert.Contains("FROM AppSetting s WHERE s.SettingKey = 'BandageRemovalReminderDays'", sql);
+        Assert.Contains("), 14)", sql);
+        Assert.Contains("END = 'Überfällig'", sql);
+    }
+
+    [Fact]
+    public void Bandage_claw_and_finding_filters_use_the_one_claw_of_the_row()
+    {
+        var sql = Sql(Bandage(
+            (KpiTagKeys.ClawPosition, new[] { "LV", "RH" }),
+            (KpiTagKeys.ClawFinding, new[] { "Mortellaro" })));
+
+        Assert.Contains("t.Claw IN ('LV', 'RH')", sql);
+        Assert.Contains("LEFT JOIN Claw_Finding cf ON t.Claw_Finding_ID = cf.Claw_Finding_ID", sql);
+        Assert.Contains("cf.Claw_Finding_Name = 'Mortellaro'", sql);
+        // Nicht die Vier-Spalten-Logik der Klauenbehandlungen.
+        Assert.DoesNotContain("cf_LV", sql);
+        Assert.DoesNotContain("t.Claw_Finding_LV", sql);
+    }
+
+    [Fact]
+    public void Bandage_block_is_a_pair_on_the_claw()
+    {
+        var sql = Sql(Bandage((KpiTagKeys.Block, new[] { KpiFlags.WithBlock })));
+
+        Assert.Contains("CASE WHEN t.Block THEN 'Mit Klotz' ELSE 'Ohne Klotz' END = 'Mit Klotz'", sql);
+    }
+
+    [Theory]
+    [InlineData(KpiGroupBy.ClawPosition, "SELECT t.Claw AS label")]
+    [InlineData(KpiGroupBy.ClawFinding, "SELECT cf.Claw_Finding_Name AS label")]
+    [InlineData(KpiGroupBy.Cow, "t.Ear_Tag_Number AS cow")]
+    public void Bandage_rankings_group_the_projected_rows(KpiGroupBy groupBy, string expected)
+    {
+        var definition = Bandage();
+        definition.Measure = KpiMeasure.TopValue;
+        definition.GroupBy = groupBy;
+
+        var sql = Sql(definition);
+
+        Assert.Contains(expected, sql);
+        Assert.DoesNotContain("cf_LV", sql);
+    }
 }

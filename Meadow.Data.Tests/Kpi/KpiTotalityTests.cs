@@ -263,4 +263,47 @@ public class KpiTotalityTests
         Assert.Equal(KpiTagKeys.ClawPosition, KpiTagKeys.ForGroupBy(KpiGroupBy.ClawPosition));
         Assert.Equal("Klaue", KpiDefinitionSummary.GroupBy(KpiGroupBy.ClawPosition));
     }
+
+    [Theory]
+    [InlineData(KpiSourceId.CowTreatment, "FROM Cow_Treatment t")]
+    [InlineData(KpiSourceId.ClawTreatment, "FROM Claw_Treatment t")]
+    [InlineData(KpiSourceId.PlannedCowTreatment, "FROM Planned_Cow_Treatment t")]
+    [InlineData(KpiSourceId.PlannedClawTreatment, "FROM Planned_Claw_Treatment t")]
+    [InlineData(KpiSourceId.Cow, "FROM Cow t")]
+    [InlineData(KpiSourceId.Bandage, "FROM (SELECT Claw_Treatment_ID")]
+    public void Every_source_reads_its_own_table(KpiSourceId id, string from)
+    {
+        var script = KpiSqlBuilder.Build(new KpiDefinition { Source = id }, KpiSourceRegistry.Find(id)!);
+
+        Assert.Contains(from, script.Sql);
+    }
+
+    [Fact]
+    public void Every_source_id_is_covered_by_the_table_theory()
+    {
+        // Ergaenzt die Theorie oben: kommt eine Quelle hinzu, ohne dort zu stehen, wird das rot.
+        Assert.Equal(6, Enum.GetValues<KpiSourceId>().Length);
+    }
+
+    [Fact]
+    public void An_unknown_source_has_no_table_instead_of_silently_counting_cows()
+    {
+        // Table() fiel frueher mit "_ =>" auf die Tabelle Cow zurueck: eine neue Quelle ohne
+        // SQL-Zweig haette still Kuehe gezaehlt.
+        var unknown = new KpiSourceInfo
+        {
+            Id = (KpiSourceId)99,
+            Label = "x",
+            Route = "",
+            IsPlanned = false,
+            HasDate = false,
+            HasDosage = false,
+            Measures = new[] { KpiMeasure.Count },
+            Groupings = Array.Empty<KpiGroupBy>(),
+            Tags = Array.Empty<KpiTagInfo>(),
+            BuildRows = _ => Array.Empty<KpiRow>()
+        };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => KpiSqlBuilder.Build(new KpiDefinition(), unknown));
+    }
 }
