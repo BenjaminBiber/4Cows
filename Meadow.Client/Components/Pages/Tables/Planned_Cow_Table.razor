@@ -70,6 +70,7 @@
 </MeadowToolbar>
 
 <MeadowTable TItem="PlannedCowTreatment" Items="_rows" Columns="_columns"
+             PinToTop="@(r => TableSearch.IsCollarHit(_filter.Search, Collar(r)))"
              IsLoading="@(!_loaded)"
              RowKey="@(r => r.PlannedCowTreatmentId)"
              RowClass="@(r => MeadowSyncRow.Class(Sync.StateOf(r.ClientId)))"
