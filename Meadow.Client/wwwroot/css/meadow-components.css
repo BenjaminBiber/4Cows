@@ -3834,10 +3834,32 @@ button.mw-nav-item {
   gap: 4px 8px;
   padding: 13px 14px;
   border-radius: var(--mw-r-lg);
+  /* Fuer die Regel zur Notiz weiter unten: sie fragt die Breite der
+     Kachel ab, nicht die des Fensters. */
+  container: mw-kpi-cow / inline-size;
 }
 .mw-kpi-grid--cow .mw-kpi__title { grid-column: 1 / -1; font-size: 12px; }
 .mw-kpi-grid--cow .mw-kpi__value { font-size: 32px; }
 .mw-kpi-grid--cow .mw-kpi__delta { font-size: 12px; }
+
+/* Die Notiz (.mw-kpi__note, "7 Kuh · 3 Klaue") hat im Raster keinen festen
+   Platz. Ohne Delta rutscht sie in die auto-Spalte RECHTS neben den Titel,
+   und diese Spalte waechst auf die volle Breite der Notiz - die Spalte fuer
+   Titel und Wert bekommt nur den Rest. Auf breiten Kacheln geht das auf und
+   haelt die Reihe flach. Auf schmalen bleiben fuer Titel und Wert 30-60px:
+   der Titel laeuft unter die Notiz, "Sohlengeschwuer" bricht alle drei
+   Buchstaben um. Dort bekommt die Notiz deshalb eine eigene Zeile unter
+   dem Wert - so wie sie es bei der Kachel mit Delta ohnehin schon hat.
+
+   Gemessen wird die Kachel und nicht das Fenster: schmal sind sie mobil
+   (2 Spalten) und am breiten Schirm (7 Spalten, ab 1600px), dazwischen
+   nicht. Die Abfrage sieht die Breite OHNE Polster und Rahmen. Die
+   Grenze liegt knapp unter den 270px, die davon bei 1280px in vier
+   Spalten bleiben: laengster Titel (~135px) + Abstand + laengste Notiz
+   (~125px) passen dort gerade noch nebeneinander. */
+@container mw-kpi-cow (max-width: 259.98px) {
+  .mw-kpi-grid--cow .mw-kpi__note { grid-column: 1 / -1; }
+}
 
 /* Kacheln, deren Wert ein Wort ist und keine Zahl. Die Groesse steht in der
    --cow-Regel und nicht hier: die Klasse kommt nur auf dieser Seite vor,
