@@ -25,7 +25,11 @@ public enum KpiSourceId
     ClawTreatment,
     PlannedCowTreatment,
     PlannedClawTreatment,
-    Cow
+    Cow,
+
+    // Angehaengt: persistiert als String. Ein aelterer Build kann "Bandage" nicht lesen und
+    // zeigt die Kachel als Fehler - derselbe akzeptierte Fall wie KpiTimeframe.Days90.
+    Bandage
 }
 
 /// <summary>
