@@ -79,7 +79,34 @@ public static class KpiDrillDown
         ReadSearch(query, s => filter.Search = s);
     }
 
+    public static void ApplyTo(BandageTableFilter filter, NavigationManager nav)
+    {
+        var query = Parse(nav);
+
+        // Nur wenn der Link sie nennt. Der Status besonders: ein Lesezeichen ohne Status behaelt
+        // die Vorgabe "Offen". Eine KPI-Kachel nennt ihn immer (KpiSourceInfo.DrillDownDefaults),
+        // mit beiden Werten heisst das "Alle".
+        SetFlag(query, KpiTagKeys.BandageStatus, FlagStates.BandageStatusLabels, v => filter.Status = v);
+        SetFlag(query, KpiTagKeys.BandageOverdue, FlagStates.OverdueLabels, v => filter.Overdue = v);
+        SetFlag(query, KpiTagKeys.Block, FlagStates.BlockLabels, v => filter.Block = v);
+
+        Fill(filter.Positions, query, KpiTagKeys.ClawPosition);
+        Fill(filter.Findings, query, KpiTagKeys.ClawFinding);
+        Fill(filter.Cows, query, KpiTagKeys.Cow);
+        filter.Range = Range(query, filter.Range);
+        ReadSearch(query, s => filter.Search = s);
+    }
+
     // ---- Hilfsfunktionen -----------------------------------------------
+
+    private static void SetFlag(
+        IReadOnlyDictionary<string, string[]> query, string key, string[] labels, Action<string> set)
+    {
+        if (KpiDrillDownUrl.Values(query, key) is { } values)
+        {
+            set(FlagStates.FromSelection(values, labels));
+        }
+    }
 
     private static IReadOnlyDictionary<string, string[]> Parse(NavigationManager nav)
         => KpiDrillDownUrl.Parse(new Uri(nav.Uri).Query);
