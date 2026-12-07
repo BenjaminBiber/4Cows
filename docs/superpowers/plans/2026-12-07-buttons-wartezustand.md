@@ -189,7 +189,7 @@ public class MeadowBusyTests
 }
 ```
 
-- [ ] **Step 2: Test laufen lassen, er muss scheitern**
+- [ ] **Step 2: MeadowBusy-Tests ausführen, müssen scheitern**
 
 Run: `dotnet test Meadow.Data.Tests --filter "FullyQualifiedName~Meadow.Data.Tests.Ui.MeadowBusyTests"`
 Expected: Build-Fehler CS0246 „MeadowBusy“ nicht gefunden.
@@ -286,7 +286,7 @@ public sealed class MeadowBusy
 }
 ```
 
-- [ ] **Step 4: Tests laufen lassen**
+- [ ] **Step 4: MeadowBusy-Tests ausführen, müssen bestehen**
 
 Run: `dotnet test Meadow.Data.Tests --filter "FullyQualifiedName~Meadow.Data.Tests.Ui.MeadowBusyTests"`
 Expected: 8 bestanden.
@@ -411,7 +411,7 @@ public class MeadowButtonClassesTests
 }
 ```
 
-- [ ] **Step 6: Tests laufen lassen, sie müssen scheitern**
+- [ ] **Step 6: Lock- und Klassen-Tests ausführen, müssen scheitern**
 
 Run: `dotnet test Meadow.Data.Tests --filter "FullyQualifiedName~Meadow.Data.Tests.Ui"`
 Expected: Build-Fehler, `MeadowDialogLock`/`MeadowButtonClasses`/`MeadowButtonVariant` nicht gefunden.
@@ -517,12 +517,12 @@ public static class MeadowButtonClasses
 }
 ```
 
-- [ ] **Step 8: Tests laufen lassen**
+- [ ] **Step 8: Alle Ui-Tests ausführen, müssen bestehen**
 
 Run: `dotnet test Meadow.Data.Tests --filter "FullyQualifiedName~Meadow.Data.Tests.Ui"`
 Expected: alle bestanden (8 + 5 + 9).
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 9: Logik committen**
 
 ```bash
 git add Meadow.Client/Components/Ui/MeadowBusy.cs Meadow.Client/Components/Ui/MeadowDialogLock.cs Meadow.Client/Components/Ui/MeadowButtonStyle.cs Meadow.Data.Tests/Ui/
@@ -958,7 +958,7 @@ Run: `dotnet build Meadow.sln` – Expected: 0 Fehler, keine neuen Warnungen in 
 Run: `dotnet test Meadow.Data.Tests` – Expected: alles grün.
 Ist `bin/` gesperrt (MSB3021/MSB3027): `dotnet build Meadow.Api -o "<scratch>/app"`.
 
-- [ ] **Step 15: Commit**
+- [ ] **Step 15: Komponenten und Pilot committen**
 
 ```bash
 git add Meadow.Client/Components/Ui/ Meadow.Client/wwwroot/css/meadow-components.css Meadow.Client/Components/Cows/Dialogs/Add_Planned_Claw_Treatment_Dialog.razor
@@ -995,7 +995,7 @@ window.fetch = async (input, init) => {
    - `window.__writes` ist **1** (nicht 2).
    - Während der 3 s: Ring im Planen-Button sichtbar (ab ~300 ms), Abbrechen und X gesperrt, Felder nicht anklickbar, Escape und Klick neben den Dialog schließen ihn nicht.
    - Danach schließt der Dialog, Snackbar „Behandlung geplant.“.
-7. Fehlerfall: `window.__fail = true; window.__writes = 0;`, Dialog erneut öffnen, Planen klicken. Erwartet: nach 3 s Fehler-Snackbar oder (falls die Outbox den 500 übernimmt) Erfolgs-Snackbar – in beiden Fällen ist danach nichts mehr gesperrt. Im Fehlerfall bleibt der Dialog offen, Felder sind wieder bedienbar und Escape schließt ihn.
+7. Fehlerfall: `window.__fail = true; window.__writes = 0;`, Dialog erneut öffnen, Planen klicken. Erwartet: nach 3 s Snackbar „Speichern fehlgeschlagen!“ (eine 500 ist eine Serverantwort und geht nicht in die Outbox – nur ein Netzabbruch täte das). Der Dialog bleibt offen, Felder und Buttons sind wieder bedienbar, Escape schließt ihn.
 8. Ein eingetipptes Beschreibungsfeld bleibt nach Fehler/Busy-Wechsel unverändert.
 9. Eigene Instanz beenden (nur die eigene PID).
 
