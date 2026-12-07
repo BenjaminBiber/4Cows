@@ -102,7 +102,8 @@
                            Knopf im Dialog-Fuss zu sehen. *@
                         <MeadowIconButton Icon="MeadowIconName.Cow" Title="@UdderButtonTitle(entry)"
                                           Danger="@(!UdderService.HasAnyQuarter(entry.UdderId))"
-                                          Size="16" OnClick="() => OpenUdderDialog(entry)" />
+                                          Size="16" ShowSpinner="false"
+                                          OnClick="() => OpenUdderDialog(entry)" />
                     }
                 </div>
             </div>

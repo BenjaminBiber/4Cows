@@ -20,16 +20,16 @@
         <div class="mw-hint">Mindestens ein Viertel ist erforderlich.</div>
     </ChildContent>
     <Footer>
-        <button type="button" class="mw-btn mw-btn--plain mw-btn--wide" @onclick="Cancel">
+        <MeadowButton Variant="MeadowButtonVariant.Plain" Size="MeadowButtonSize.Wide" OnClick="Cancel">
             Abbrechen
-        </button>
+        </MeadowButton>
         @* Gesperrt statt Fehlermeldung nach dem Klick - der Hinweis darueber
            sagt, warum. Save prueft trotzdem noch: disabled ist Anzeige,
            keine Zusicherung. *@
-        <button type="button" class="mw-btn mw-btn--primary mw-btn--wide"
-                disabled="@(!HasAnyQuarter)" @onclick="Save">
+        <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Wide"
+                      Disabled="@(!HasAnyQuarter)" OnClick="Save">
             Speichern
-        </button>
+        </MeadowButton>
     </Footer>
 </MeadowDialog>
 
