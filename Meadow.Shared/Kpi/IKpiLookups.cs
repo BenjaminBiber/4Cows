@@ -61,6 +61,16 @@ public interface IKpiLookups
     /// </summary>
     string UdderLabel(int udderId);
 
+    /// <summary>
+    /// Der Tag, an dem die Zeilen gebaut werden. Die Quelle "Verbaende" markiert damit
+    /// "ueberfaellig". Eine Eigenschaft statt DateTime.Today im Registry-Code, damit Tests den Tag
+    /// festlegen koennen.
+    /// </summary>
+    DateTime Today { get; }
+
+    /// <summary>Einstellung BandageRemovalReminderDays - die Grenze fuer "ueberfaellig".</summary>
+    int BandageReminderDays { get; }
+
     IEnumerable<Cow> Cows { get; }
 
     IEnumerable<CowTreatment> CowTreatments { get; }

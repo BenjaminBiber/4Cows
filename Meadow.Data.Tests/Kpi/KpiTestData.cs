@@ -92,6 +92,11 @@ internal sealed class FakeKpiLookups : IKpiLookups
     public List<PlannedCowTreatment> PlannedCowTreatmentList { get; } = new();
     public List<PlannedClawTreatment> PlannedClawTreatmentList { get; } = new();
 
+    /// <summary>Fest statt Uhr, damit "ueberfaellig" behauptbar ist.</summary>
+    public DateTime Today { get; set; } = KpiTestData.Now;
+
+    public int BandageReminderDays { get; set; } = 14;
+
     public string CollarLabel(string cowId) => Collars.TryGetValue(cowId, out var c) ? c : string.Empty;
 
     public string MedicineName(int medicineId) => Medicines.TryGetValue(medicineId, out var m) ? m : string.Empty;

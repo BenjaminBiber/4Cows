@@ -160,6 +160,7 @@ public static class KpiDefinitionSummary
         KpiGroupBy.ClawFinding => "Befund",
         KpiGroupBy.Reason => "Behandlungsgrund",
         KpiGroupBy.WhereHow => "Wie / Wo",
+        KpiGroupBy.ClawPosition => "Klaue",
         _ => "ohne Gruppierung"
     };
 
