@@ -50,14 +50,13 @@
         </p>
     </ChildContent>
     <Footer>
-        <button type="button" class="mw-btn mw-btn--plain mw-btn--wide" @onclick="Cancel"
-                disabled="@_saving">
+        <MeadowButton Variant="MeadowButtonVariant.Plain" Size="MeadowButtonSize.Wide" OnClick="Cancel">
             Abbrechen
-        </button>
-        <button type="button" class="mw-btn mw-btn--primary mw-btn--wide" @onclick="Save"
-                disabled="@(_saving || _selection.Count == 0)">
-            @(_saving ? "Wird angelegt…" : $"{_selection.Count} planen")
-        </button>
+        </MeadowButton>
+        <MeadowButton Variant="MeadowButtonVariant.Primary" Size="MeadowButtonSize.Wide"
+                      Disabled="@(_selection.Count == 0)" OnClick="Save">
+            @($"{_selection.Count} planen")
+        </MeadowButton>
     </Footer>
 </MeadowDialog>
 
@@ -70,7 +69,6 @@
     private bool _onlyActive = true;
     private DateTime? _date = DateTime.Today;
     private string _description = DefaultDescription;
-    private bool _saving;
 
     private IReadOnlyList<Cow> _selection = [];
 
@@ -120,7 +118,6 @@
             return;
         }
 
-        _saving = true;
         var created = 0;
         var failed = 0;
 
@@ -145,8 +142,6 @@
                 failed++;
             }
         }
-
-        _saving = false;
 
         if (failed > 0)
         {
