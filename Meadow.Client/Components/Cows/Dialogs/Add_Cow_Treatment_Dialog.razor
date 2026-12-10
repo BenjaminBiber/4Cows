@@ -23,7 +23,8 @@
                     <span class="mw-label">Halsbandnummer</span>
                     <div class="mw-field">
                         <MudNumericField T="int?" Label="Halsbandnummer" Variant="Variant.Text" HideSpinButtons="true"
-                                         Immediate="true" Value="@entry.Value"
+                                         Immediate="true" AutoFocus="@(ReferenceEquals(entry, _addedNumber))"
+                                         Value="@entry.Value"
                                          ValueChanged="@(v => OnCollarChanged(entry, v))"
                                          Placeholder="z.B. 142" />
                     </div>
@@ -208,7 +209,18 @@
         }
     }
 
-    private void AddRow() => _numbers.Add(new NumberEntry());
+    /// <summary>
+    /// Die zuletzt per "Weiteres Tier hinzufügen" angelegte Zeile: ihr
+    /// Halsbandfeld bekommt beim ersten Rendern den Fokus, damit direkt
+    /// getippt werden kann.
+    /// </summary>
+    private NumberEntry? _addedNumber;
+
+    private void AddRow()
+    {
+        _addedNumber = new NumberEntry();
+        _numbers.Add(_addedNumber);
+    }
 
     // Halsbandnummer und Kuh/Kalb befuellen sich gegenseitig.
     private void OnCollarChanged(NumberEntry entry, int? value)
