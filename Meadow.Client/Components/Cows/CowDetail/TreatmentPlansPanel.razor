@@ -126,7 +126,6 @@ else
         TreatmentPlanRunStatus.DueToday => "Heute fällig",
         TreatmentPlanRunStatus.Upcoming => "Anstehend",
         TreatmentPlanRunStatus.Completed => "Abgeschlossen",
-        TreatmentPlanRunStatus.Incomplete => "Unvollständig",
         _ => "Abgebrochen"
     };
 
@@ -158,24 +157,29 @@ else
             return "alle Gaben erhalten";
         }
 
-        if (run.Status == TreatmentPlanRunStatus.Incomplete)
-        {
-            return run.WindowEnd is { } ended
-                ? $"Fenster endete am {ended:dd.MM.yyyy}, nicht alle Gaben erhalten"
-                : "nicht alle Gaben erhalten";
-        }
+        var overdue = run.OverdueDays(DateTime.Today);
+        var overdueText = overdue == 1 ? "seit 1 Tag überfällig" : $"seit {overdue} Tagen überfällig";
 
         if (run.Mode == TreatmentPlanMode.Window)
         {
+            // Das Fensterende ist eine Frist, kein Ende: auch danach zaehlt
+            // jede Gabe noch zu diesem Durchlauf.
             var remaining = run.DoseCount - run.DosesDone;
             var doses = remaining == 1 ? "1 Gabe" : $"{remaining} Gaben";
+
+            if (run.WindowEnd is { } end && end.Date < DateTime.Today)
+            {
+                return overdue > 0
+                    ? $"noch {doses}, Frist bis {end:dd.MM.} – {overdueText}"
+                    : $"noch {doses}, Frist bis {end:dd.MM.} überschritten";
+            }
+
             return $"noch {doses} bis {run.WindowEnd:dd.MM.}";
         }
 
-        var overdue = run.OverdueDays(DateTime.Today);
         if (overdue > 0)
         {
-            return overdue == 1 ? "seit 1 Tag überfällig" : $"seit {overdue} Tagen überfällig";
+            return overdueText;
         }
 
         return run.Status == TreatmentPlanRunStatus.DueToday

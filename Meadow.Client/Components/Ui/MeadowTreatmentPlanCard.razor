@@ -139,7 +139,9 @@
             : $"seit {run.OverdueDays(today)} Tagen überfällig",
         TreatmentPlanRunStatus.DueToday => "heute fällig",
         _ when run.NextDueDate is { } next => $"nächste Gabe {next:dd.MM.}",
-        _ when run.WindowEnd is { } end => $"bis {end:dd.MM.}",
+        _ when run.WindowEnd is { } end => end.Date < today
+            ? $"Frist {end:dd.MM.} überschritten"
+            : $"bis {end:dd.MM.}",
         _ => string.Empty
     };
 
