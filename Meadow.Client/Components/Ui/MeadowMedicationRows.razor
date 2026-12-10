@@ -53,6 +53,7 @@
                    wie beim Wie/Wo-Feld darunter. *@
                 <MeadowAutocomplete Label="Medikament"
                                     SelectValueOnTab="true" CoerceValue="true"
+                                    AutoFocus="@(ReferenceEquals(entry, _added))"
                                     Value="@entry.MedicineName"
                                     ValueChanged="@(v => OnMedicineChanged(entry, v))"
                                     SearchFunc="SearchMedicines"
@@ -176,11 +177,20 @@
     private Task<IEnumerable<string>> SearchWhereHows(string value, CancellationToken token)
         => CowTreatmentService.SearchCowTreatmentWhereHow(value, token);
 
+    /// <summary>
+    /// Die zuletzt per Plus-Knopf angelegte Zeile: ihr Medikamentenfeld bekommt
+    /// beim ersten Rendern den Fokus, damit direkt getippt werden kann. Die
+    /// erste Zeile des Dialogs ist nie gemeint - sie legt der Dialog an.
+    /// </summary>
+    private MedicationEntry? _added;
+
     private Task AddRow()
     {
         // Mit der Voreinstellung als Einheit, damit am Mengenfeld schon vor
         // der Medikamentenwahl die uebliche Einheit steht.
-        Rows.Add(new MedicationEntry { DosageUnit = SettingsService.DefaultDosageUnit });
+        var entry = new MedicationEntry { DosageUnit = SettingsService.DefaultDosageUnit };
+        Rows.Add(entry);
+        _added = entry;
         return OnChanged.InvokeAsync();
     }
 
