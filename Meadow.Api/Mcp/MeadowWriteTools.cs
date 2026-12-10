@@ -351,12 +351,13 @@ public sealed class MeadowWriteTools(McpData data, IDataVersion version)
     // ---- Basisdaten -----------------------------------------------------
 
     [McpServerTool(Name = "add_base_data", Title = "Basisdaten anlegen", Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Legt einen Stammdatensatz an: medicine, whereHow, reason oder clawFinding. Bei medicine optional Dosiereinheit und Standard-Wie/Wo.")]
+    [Description("Legt einen Stammdatensatz an: medicine, whereHow, reason oder clawFinding. Bei medicine optional Dosiereinheit, Standarddosierung und Standard-Wie/Wo.")]
     public async Task<string> AddBaseData(
         [Description("medicine, whereHow, reason oder clawFinding.")] string kind,
         [Description("Name des neuen Eintrags.")] string name,
         [Description("Nur medicine: Dosiereinheit, z. B. \"ml\" oder \"Tube\".")] string? dosageUnit = null,
         [Description("Nur medicine: Standard-Wie/Wo (Name oder Id).")] string? defaultWhereHow = null,
+        [Description("Nur medicine: Standarddosierung in der Dosiereinheit (> 0); belegt die Menge im Behandlungsdialog vor.")] float? defaultDosage = null,
         [Description("Nur whereHow: fragt der Dialog nach Euterviertel? (Standard true)")] bool asksForQuarters = true)
     {
         await data.LoadAllAsync();
@@ -372,10 +373,12 @@ public sealed class MeadowWriteTools(McpData data, IDataVersion version)
             {
                 RequireNew(McpLookup.ResolveId(data.Medicines.Medicines, n, m => m.MedicineName), "Medikament", n);
                 RequireLength(n, Medicine.NameMaxLength);
+                RequireDefaultDosage(defaultDosage);
                 var m = new Medicine(0, n)
                 {
                     DosageUnit = Unit(dosageUnit),
-                    DefaultWhereHowId = string.IsNullOrWhiteSpace(defaultWhereHow) ? null : data.RequireWhereHow(defaultWhereHow)
+                    DefaultWhereHowId = string.IsNullOrWhiteSpace(defaultWhereHow) ? null : data.RequireWhereHow(defaultWhereHow),
+                    DefaultDosage = defaultDosage
                 };
                 Require(await data.Medicines.InsertDataAsync(m), "Das Medikament");
                 version.Bump(DataScope.Medicines);
@@ -411,13 +414,14 @@ public sealed class MeadowWriteTools(McpData data, IDataVersion version)
     }
 
     [McpServerTool(Name = "update_base_data", Title = "Basisdaten ändern", Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Ändert einen Stammdatensatz (umbenennen; bei medicine auch Dosiereinheit und Standard-Wie/Wo). Die Änderung wirkt auf alle Behandlungen, die den Eintrag verwenden.")]
+    [Description("Ändert einen Stammdatensatz (umbenennen; bei medicine auch Dosiereinheit, Standarddosierung und Standard-Wie/Wo). Die Änderung wirkt auf alle Behandlungen, die den Eintrag verwenden.")]
     public async Task<string> UpdateBaseData(
         [Description("medicine, whereHow, reason oder clawFinding.")] string kind,
         [Description("Bisheriger Name oder Id.")] string item,
         [Description("Optional: neuer Name.")] string? newName = null,
         [Description("Nur medicine: neue Dosiereinheit; \"-\" entfernt sie.")] string? dosageUnit = null,
         [Description("Nur medicine: neues Standard-Wie/Wo; \"-\" entfernt es.")] string? defaultWhereHow = null,
+        [Description("Nur medicine: neue Standarddosierung (> 0); 0 entfernt sie.")] float? defaultDosage = null,
         [Description("Nur whereHow: fragt der Dialog nach Euterviertel?")] bool? asksForQuarters = null)
     {
         await data.LoadAllAsync();
@@ -429,16 +433,26 @@ public sealed class MeadowWriteTools(McpData data, IDataVersion version)
             {
                 var id = data.RequireMedicine(item);
                 var src = data.Medicines.Medicines[id];
+                var dosage = defaultDosage is null ? src.DefaultDosage : defaultDosage == 0 ? null : defaultDosage;
+                RequireDefaultDosage(dosage);
+                // Der Dienst schreibt ALLE Spalten - was hier nicht geaendert
+                // wird, muss deshalb vom bisherigen Stand mitkommen. Vorher
+                // fehlten die Plan-Felder, und jede Aenderung ueber dieses
+                // Werkzeug loeschte still den Behandlungsplan.
                 var m = new Medicine(id, rename ?? src.MedicineName)
                 {
                     DosageUnit = dosageUnit is null ? src.DosageUnit : dosageUnit.Trim() == ClearValue ? null : Unit(dosageUnit),
                     DefaultWhereHowId = defaultWhereHow is null ? src.DefaultWhereHowId
-                        : defaultWhereHow.Trim() == ClearValue ? null : data.RequireWhereHow(defaultWhereHow)
+                        : defaultWhereHow.Trim() == ClearValue ? null : data.RequireWhereHow(defaultWhereHow),
+                    DefaultDosage = dosage,
+                    PlanDoseCount = src.PlanDoseCount,
+                    PlanMode = src.PlanMode,
+                    PlanDays = src.PlanDays
                 };
                 if (rename is not null) { RequireRename(McpLookup.ResolveId(data.Medicines.Medicines, rename, x => x.MedicineName), id, "Medikament", rename); RequireLength(rename, Medicine.NameMaxLength); }
                 Require(await data.Medicines.UpdateDataAsync(m), "Das Medikament");
                 version.Bump(DataScope.Medicines);
-                return McpData.ToJson(new { updated = new { kind = "medicine", id, name = m.MedicineName, m.DosageUnit } });
+                return McpData.ToJson(new { updated = new { kind = "medicine", id, name = m.MedicineName, m.DosageUnit, m.DefaultDosage } });
             }
             case "wherehow":
             {
@@ -547,6 +561,14 @@ public sealed class MeadowWriteTools(McpData data, IDataVersion version)
             "clawfinding" or "clawfindings" => "clawfinding",
             _ => throw new McpException("kind muss medicine, whereHow, reason oder clawFinding sein.")
         };
+
+    private static void RequireDefaultDosage(float? dosage)
+    {
+        if (Medicine.ValidateDefaultDosage(dosage) is { } error)
+        {
+            throw new McpException(error);
+        }
+    }
 
     private static string? Unit(string? unit)
     {

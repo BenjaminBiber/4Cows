@@ -113,9 +113,15 @@
                     @* Die Einheit als Adornment und nicht als eigenes Feld:
                        sie ist abgeleitet, nicht eingegeben. Sie haengt am
                        Medikament, also an der Zeile - zwei Medikamente in
-                       einer Eingabe koennen "ml" und "Injektor" sein. *@
+                       einer Eingabe koennen "ml" und "Injektor" sein.
+
+                       ValueChanged statt @bind-Value: eine getippte Menge
+                       loescht das Vorbelegt-Flag, damit ein spaeterer
+                       Medikamentenwechsel sie nicht mit der Standarddosierung
+                       ueberschreibt. *@
                     <MudNumericField T="float" Label="Menge" Variant="Variant.Text"
-                                     HideSpinButtons="true" @bind-Value="entry.Dosage"
+                                     HideSpinButtons="true" Value="@entry.Dosage"
+                                     ValueChanged="@(v => MedicationRows.ApplyDosage(entry, v))"
                                      Adornment="Adornment.End" AdornmentText="@entry.DosageUnit"
                                      Placeholder="20" />
                 </div>

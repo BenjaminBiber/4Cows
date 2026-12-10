@@ -196,8 +196,8 @@ public class MedicineService : IMedicineService
     }
 
     /// <summary>
-    /// Aendert Name, Dosiereinheit und Standard-Verabreichungsart eines
-    /// Medikaments.
+    /// Aendert Name, Dosiereinheit, Standard-Verabreichungsart,
+    /// Standarddosierung und Behandlungsplan eines Medikaments.
     /// </summary>
     public async Task<bool> UpdateDataAsync(Medicine medicine)
     {
@@ -216,6 +216,7 @@ public class MedicineService : IMedicineService
                     .SetProperty(m => m.MedicineName, medicine.MedicineName)
                     .SetProperty(m => m.DosageUnit, medicine.DosageUnit)
                     .SetProperty(m => m.DefaultWhereHowId, medicine.DefaultWhereHowId)
+                    .SetProperty(m => m.DefaultDosage, medicine.DefaultDosage)
                     .SetProperty(m => m.PlanDoseCount, medicine.PlanDoseCount)
                     .SetProperty(m => m.PlanMode, medicine.PlanMode)
                     .SetProperty(m => m.PlanDays, medicine.PlanDays)

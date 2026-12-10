@@ -49,6 +49,15 @@ public class Medicine
     public int? DefaultWhereHowId { get; set; }
 
     /// <summary>
+    /// Standarddosierung: Vorbelegung fuer "Menge" in den Behandlungsdialogen,
+    /// in der Einheit aus <see cref="DosageUnit"/>. <c>null</c> heisst "keine
+    /// Vorgabe" - das Mengenfeld bleibt dann leer wie bisher. Gueltig sind nur
+    /// Werte groesser 0 (<see cref="ValidateDefaultDosage"/>).
+    /// </summary>
+    [Column("Default_Dosage")]
+    public float? DefaultDosage { get; set; }
+
+    /// <summary>
     /// Behandlungsplan: Anzahl Gaben je Durchlauf. Alle drei Plan-Felder sind
     /// entweder gemeinsam gesetzt oder gemeinsam null - die Regel steht in
     /// <see cref="TreatmentPlanDefinition.Validate"/>.
@@ -70,6 +79,24 @@ public class Medicine
     /// </summary>
     [Column("Plan_Valid_From")]
     public DateTime? PlanValidFrom { get; set; }
+
+    /// <summary>
+    /// <c>null</c> = gueltig. Keine Vorgabe ist gueltig; 0 und negative Werte
+    /// nicht - der Behandlungsdialog nimmt eine Menge &lt;= 0 ohnehin nicht an.
+    /// Bewusst ohne Obergrenze: Infusionen gehen in die Liter. Dialog (Client)
+    /// und Endpunkt (Server) pruefen mit derselben Regel.
+    /// </summary>
+    public static string? ValidateDefaultDosage(float? dosage)
+    {
+        if (dosage is null)
+        {
+            return null;
+        }
+
+        return float.IsFinite(dosage.Value) && dosage > 0
+            ? null
+            : "Die Standarddosierung muss größer als 0 sein.";
+    }
 
     public Medicine() : this(0, string.Empty) { }
 

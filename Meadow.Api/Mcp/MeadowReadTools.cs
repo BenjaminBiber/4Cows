@@ -259,6 +259,7 @@ public sealed class MeadowReadTools(McpData data)
                     id = m.MedicineId,
                     name = m.MedicineName,
                     dosageUnit = m.DosageUnit,
+                    defaultDosage = m.DefaultDosage,
                     defaultWhereHow = m.DefaultWhereHowId is { } w ? data.WhereHowName(w) : null
                 }).ToList<object>()
                 : null,

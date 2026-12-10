@@ -36,14 +36,14 @@ public static class DemoDataSeeder
     ///
     /// <c>Route</c> ist der Name einer Zeile aus <see cref="WhereHowNames"/>.
     /// </summary>
-    private static readonly (string Name, string Unit, string Route)[] MedicineSeeds =
+    private static readonly (string Name, string Unit, string Route, float Dosage)[] MedicineSeeds =
     {
-        ("Ubrolexin", "Injektor", "IZ"),
-        ("Cobactan", "Injektor", "IZ"),
-        ("Metacam", "ml", "s.c."),
-        ("Vetrimoxin", "ml", "i.m."),
-        ("Novaminsulfon", "ml", "i.v."),
-        ("Resflor", "ml", "s.c.")
+        ("Ubrolexin", "Injektor", "IZ", 1f),
+        ("Cobactan", "Injektor", "IZ", 1f),
+        ("Metacam", "ml", "s.c.", 15f),
+        ("Vetrimoxin", "ml", "i.m.", 30f),
+        ("Novaminsulfon", "ml", "i.v.", 20f),
+        ("Resflor", "ml", "s.c.", 40f)
     };
 
     /// <summary>
@@ -51,11 +51,11 @@ public static class DemoDataSeeder
     /// <see cref="MedicineSeeds"/>, damit dessen Eintraege ohne Plan nicht drei
     /// zusaetzliche, fuer sie bedeutungslose Spalten brauchen.
     /// </summary>
-    private static readonly (string Name, string Unit, string Route, TreatmentPlanMode Mode, int Doses, int Days)[]
+    private static readonly (string Name, string Unit, string Route, float Dosage, TreatmentPlanMode Mode, int Doses, int Days)[]
         PlanMedicineSeeds =
         {
-            ("Synulox RTU", "ml", "i.m.", TreatmentPlanMode.Interval, 3, 2),
-            ("Metacam 20 mg/ml", "ml", "s.c.", TreatmentPlanMode.Window, 3, 3)
+            ("Synulox RTU", "ml", "i.m.", 20f, TreatmentPlanMode.Interval, 3, 2),
+            ("Metacam 20 mg/ml", "ml", "s.c.", 15f, TreatmentPlanMode.Window, 3, 3)
         };
 
     private static readonly string[] PlanMedicineNames = PlanMedicineSeeds.Select(m => m.Name).ToArray();
@@ -191,6 +191,7 @@ public static class DemoDataSeeder
             var plain = MedicineSeeds.Select(m => new Medicine(0, m.Name)
             {
                 DosageUnit = m.Unit,
+                DefaultDosage = m.Dosage,
                 DefaultWhereHowId = routeIds.TryGetValue(m.Route, out var id) ? id : null
             });
 
@@ -201,6 +202,7 @@ public static class DemoDataSeeder
             var withPlan = PlanMedicineSeeds.Select(m => new Medicine(0, m.Name)
             {
                 DosageUnit = m.Unit,
+                DefaultDosage = m.Dosage,
                 DefaultWhereHowId = routeIds.TryGetValue(m.Route, out var id) ? id : null,
                 PlanDoseCount = m.Doses,
                 PlanMode = m.Mode,

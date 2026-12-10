@@ -116,6 +116,14 @@
         },
         new()
         {
+            Title = "Standarddosierung",
+            Text = DefaultDosageText,
+            SortBy = r => r.Entry.DefaultDosage ?? -1f,
+            Align = MeadowAlign.Right,
+            Width = "150px"
+        },
+        new()
+        {
             Title = "Behandlungsplan",
             Text = r => TreatmentPlanDefinition.Describe(r.Entry) ?? "—",
             SortBy = r => TreatmentPlanDefinition.Describe(r.Entry) ?? "",
@@ -172,6 +180,22 @@
         // zurueck. Das passiert, wenn die Zeile inzwischen geloescht wurde -
         // ohne Fremdschluessel haelt die Datenbank das nicht auf.
         return string.IsNullOrWhiteSpace(name) ? "–" : name;
+    }
+
+    /// <summary>
+    /// "20 ml" - die Zahl mit der Einheit des Medikaments, ohne Einheit nur
+    /// die Zahl. Kein Rueckfall auf die Voreinstellung: die Spalte daneben
+    /// zeigt, ob eine Einheit hinterlegt ist.
+    /// </summary>
+    private static string DefaultDosageText(Row row)
+    {
+        if (row.Entry.DefaultDosage is not { } dosage)
+        {
+            return "–";
+        }
+
+        var unit = row.Entry.DosageUnit?.Trim();
+        return string.IsNullOrEmpty(unit) ? $"{dosage:0.##}" : $"{dosage:0.##} {unit}";
     }
 
     private static bool CanDelete(Row row) => row.UsageCount is 0;

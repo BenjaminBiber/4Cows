@@ -51,6 +51,14 @@ public sealed class MedicationEntry
     /// </summary>
     public bool WhereHowAutoFilled { get; set; }
 
+    /// <summary>
+    /// Ob die Menge DIESER Zeile die Standarddosierung des Medikaments ist und
+    /// nicht getippt wurde - dasselbe Muster wie <see cref="WhereHowAutoFilled"/>:
+    /// ein Medikamentenwechsel folgt der neuen Standarddosierung, eine von
+    /// Hand eingetragene Menge bleibt stehen.
+    /// </summary>
+    public bool DosageAutoFilled { get; set; }
+
     // Nur Anzeige. Geschrieben von MedicationRows.ApplyWhereHow und von
     // MeadowMedicationRows.SaveNewWhereHow.
     //
@@ -119,10 +127,10 @@ public static class MedicationRows
     }
 
     /// <summary>
-    /// Uebernimmt Einheit und Standard-Verabreichungsart des Medikaments in
-    /// die Zeile - die Verabreichungsart aber nur in ein leeres oder selbst
-    /// vorbelegtes Feld. Eine von Hand eingetragene Verabreichungsart darf ein
-    /// spaeter korrigiertes Medikament nicht wegwerfen.
+    /// Uebernimmt Einheit, Standarddosierung und Standard-Verabreichungsart
+    /// des Medikaments in die Zeile - Menge und Verabreichungsart aber nur in
+    /// ein leeres oder selbst vorbelegtes Feld. Eine von Hand eingetragene
+    /// Angabe darf ein spaeter korrigiertes Medikament nicht wegwerfen.
     /// </summary>
     public static void ApplyMedicine(
         MedicationEntry entry,
@@ -134,12 +142,14 @@ public static class MedicationRows
         entry.MedicineName = medicineName;
         entry.DosageUnit = ResolveUnit(medicineName, medicineService, settingsService);
 
+        var medicine = FindMedicine(medicineName, medicineService);
+        ApplyDefaultDosage(entry, medicine);
+
         if (!string.IsNullOrWhiteSpace(entry.WhereHowName) && !entry.WhereHowAutoFilled)
         {
             return;
         }
 
-        var medicine = FindMedicine(medicineName, medicineService);
         if (medicine?.DefaultWhereHowId is not { } whereHowId)
         {
             return;
@@ -160,6 +170,40 @@ public static class MedicationRows
         // *soll* das Viertel verlangen.
         ApplyWhereHow(entry, name, whereHowService);
         entry.WhereHowAutoFilled = true;
+    }
+
+    /// <summary>
+    /// Setzt die Menge auf die Standarddosierung des Medikaments - aber nur in
+    /// ein leeres oder selbst vorbelegtes Feld. Hat das neue Medikament keine,
+    /// faellt eine nur vorbelegte Menge wieder weg: sie gehoerte zum vorher
+    /// gewaehlten Medikament.
+    /// </summary>
+    private static void ApplyDefaultDosage(MedicationEntry entry, Medicine? medicine)
+    {
+        if (entry.Dosage > 0 && !entry.DosageAutoFilled)
+        {
+            return;
+        }
+
+        if (medicine?.DefaultDosage is > 0 and var dosage)
+        {
+            entry.Dosage = dosage;
+            entry.DosageAutoFilled = true;
+        }
+        else if (entry.DosageAutoFilled)
+        {
+            entry.Dosage = 0;
+            entry.DosageAutoFilled = false;
+        }
+    }
+
+    /// <summary>
+    /// Die Menge wurde getippt - ab jetzt ist sie keine Vorbelegung mehr.
+    /// </summary>
+    public static void ApplyDosage(MedicationEntry entry, float dosage)
+    {
+        entry.Dosage = dosage;
+        entry.DosageAutoFilled = false;
     }
 
     /// <summary>
