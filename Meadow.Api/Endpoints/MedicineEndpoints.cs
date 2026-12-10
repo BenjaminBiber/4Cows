@@ -50,6 +50,12 @@ public static class MedicineEndpoints
                 return EndpointCommon.Invalid("plan", planError);
             }
 
+            var dosageError = Medicine.ValidateDefaultDosage(medicine.DefaultDosage);
+            if (dosageError is not null)
+            {
+                return EndpointCommon.Invalid("defaultDosage", dosageError);
+            }
+
             var ok = await svc.InsertDataAsync(medicine);
             return ok
                 ? Results.Created($"/api/medicines/{medicine.MedicineId}", medicine)
@@ -92,6 +98,12 @@ public static class MedicineEndpoints
             if (planError is not null)
             {
                 return EndpointCommon.Invalid("plan", planError);
+            }
+
+            var dosageError = Medicine.ValidateDefaultDosage(medicine.DefaultDosage);
+            if (dosageError is not null)
+            {
+                return EndpointCommon.Invalid("defaultDosage", dosageError);
             }
 
             // Die Route bestimmt, welche Zeile geschrieben wird. Ein Rumpf mit

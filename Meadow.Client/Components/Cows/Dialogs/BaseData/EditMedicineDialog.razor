@@ -33,6 +33,22 @@
                                     Placeholder="z.B. ml" />
             </div>
 
+            <label class="mw-label" for="mw-medicine-dosage">Standarddosierung</label>
+            <div class="mw-field">
+                @* Optional. Leer heisst "keine Vorgabe" - dann bleibt das
+                   Mengenfeld im Behandlungsdialog leer wie bisher. Die Einheit
+                   steht als Adornment daneben, damit klar ist, in welcher
+                   Einheit die Zahl gemeint ist. Culture ausdruecklich wie bei
+                   den KPI-Zielwerten, damit das Komma sicher als
+                   Dezimaltrennzeichen gilt ("12,5"). *@
+                <MudNumericField T="float?" InputId="mw-medicine-dosage" Variant="Variant.Text"
+                                 HideSpinButtons="true"
+                                 Culture="@System.Globalization.CultureInfo.CurrentCulture"
+                                 @bind-Value="_defaultDosage"
+                                 Adornment="Adornment.End" AdornmentText="@DosageUnitText"
+                                 Placeholder="optional, z.B. 20" />
+            </div>
+
             <label class="mw-label" for="mw-medicine-wherehow">Verabreichungsart (Standard)</label>
             <div class="mw-field">
                 @* CoerceValue bewusst FALSE - der einzige Ort im Projekt, an
@@ -88,8 +104,8 @@
         }
 
         <p class="mw-hint">
-            Einheit und Verabreichungsart werden in den Behandlungs-Dialogen
-            vorbelegt, sobald dieses Medikament gewählt wird. Umbenennen auf
+            Einheit, Standarddosierung und Verabreichungsart werden in den
+            Behandlungs-Dialogen vorbelegt, sobald dieses Medikament gewählt wird. Umbenennen auf
             ein bestehendes Medikament führt beide zusammen.
         </p>
     </ChildContent>
@@ -125,6 +141,7 @@
     private string _name = "";
     private string _unit = "";
     private string _whereHowName = "";
+    private float? _defaultDosage;
 
     private bool _hasPlan;
     private int? _planDoses;
@@ -139,6 +156,7 @@
         // stehen, bis irgendwer neu laedt.
         _name = Entry.MedicineName;
         _unit = Entry.DosageUnit ?? "";
+        _defaultDosage = Entry.DefaultDosage;
         _whereHowName = Entry.DefaultWhereHowId is { } id
             ? WhereHowService.GetWhereHowNameById(id)
             : "";
@@ -148,6 +166,13 @@
         _planMode = Entry.PlanMode ?? TreatmentPlanMode.Window;
         _planDays = Entry.PlanDays ?? 5;
     }
+
+    /// <summary>
+    /// Die Einheit am Dosierungsfeld - die gerade eingetragene, sonst ein
+    /// Strich. Bewusst nicht die Voreinstellung aus den Einstellungen: die
+    /// gilt nur, solange hier keine Einheit steht, und das soll man sehen.
+    /// </summary>
+    private string DosageUnitText => string.IsNullOrWhiteSpace(_unit) ? "–" : _unit.Trim();
 
     private string? PlanError => _hasPlan
         ? TreatmentPlanDefinition.Validate(_planDoses, _planMode, _planDays)
@@ -211,6 +236,12 @@
         if (PlanError is not null)
         {
             Snackbar.Add(PlanError, Severity.Error);
+            return;
+        }
+
+        if (Medicine.ValidateDefaultDosage(_defaultDosage) is { } dosageError)
+        {
+            Snackbar.Add(dosageError, Severity.Error);
             return;
         }
 
@@ -304,6 +335,7 @@
             {
                 DosageUnit = unit.Length == 0 ? null : unit,
                 DefaultWhereHowId = whereHowId,
+                DefaultDosage = _defaultDosage,
                 PlanDoseCount = _hasPlan ? _planDoses : null,
                 PlanMode = _hasPlan ? _planMode : null,
                 PlanDays = _hasPlan ? _planDays : null
@@ -329,6 +361,7 @@
         var unchanged = name == Entry.MedicineName
                         && unit == (Entry.DosageUnit ?? "")
                         && whereHowId == Entry.DefaultWhereHowId
+                        && _defaultDosage == Entry.DefaultDosage
                         && planDoses == Entry.PlanDoseCount
                         && planMode == Entry.PlanMode
                         && planDays == Entry.PlanDays;
@@ -343,6 +376,7 @@
         {
             DosageUnit = unit.Length == 0 ? null : unit,
             DefaultWhereHowId = whereHowId,
+            DefaultDosage = _defaultDosage,
             PlanDoseCount = planDoses,
             PlanMode = planMode,
             PlanDays = planDays

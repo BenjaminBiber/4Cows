@@ -299,6 +299,10 @@ namespace Meadow.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("MedicineId"));
 
+                    b.Property<float?>("DefaultDosage")
+                        .HasColumnType("float")
+                        .HasColumnName("Default_Dosage");
+
                     b.Property<int?>("DefaultWhereHowId")
                         .HasColumnType("int")
                         .HasColumnName("Default_WhereHow_ID");

@@ -8,8 +8,8 @@
 - Dark- & Lightmode
 - Exportieren der Klauen- und Kuhbehandlungen als Excel-Dokument
 - Auswerten von Lely Horizon Daten über einen Xlink-Scraper
-- Medikamente mit Dosiereinheit und Standard-Verabreichungsart pflegen; beides
-  belegt die Behandlungs-Dialoge vor
+- Medikamente mit Dosiereinheit, Standarddosierung und Standard-Verabreichungsart
+  pflegen; alles belegt die Behandlungs-Dialoge vor
 
 ## Installation
 
