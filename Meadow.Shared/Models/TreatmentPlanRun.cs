@@ -8,14 +8,15 @@ public enum TreatmentPlanRunStatus
     /// <summary>Heute ist eine Gabe faellig.</summary>
     DueToday,
 
-    /// <summary>Nur Interval: Faelligkeit ueberschritten.</summary>
+    /// <summary>
+    /// Interval: Faelligkeit ueberschritten. Window: Fenster vorbei, noch
+    /// nicht alle Gaben erhalten und heute keine Gabe. Ein Plan laeuft nicht
+    /// aus - er bleibt ueberfaellig, bis er voll oder abgebrochen ist.
+    /// </summary>
     Overdue,
 
     /// <summary>Alle Gaben erhalten.</summary>
     Completed,
-
-    /// <summary>Nur Window: Fenster vorbei, nicht alle Gaben erhalten.</summary>
-    Incomplete,
 
     /// <summary>Manuell abgebrochen.</summary>
     Cancelled
@@ -42,7 +43,10 @@ public sealed record TreatmentPlanRun
     /// <summary>Nur Interval und nur solange aktiv: Tag der naechsten Gabe.</summary>
     public DateTime? NextDueDate { get; init; }
 
-    /// <summary>Nur Window: letzter zulaessiger Tag (einschliesslich).</summary>
+    /// <summary>
+    /// Nur Window: letzter Tag der Frist (einschliesslich). Spaetere Gaben
+    /// zaehlen trotzdem noch zum Durchlauf.
+    /// </summary>
     public DateTime? WindowEnd { get; init; }
 
     public TreatmentPlanCancellation? Cancellation { get; init; }
@@ -56,6 +60,15 @@ public sealed record TreatmentPlanRun
 
     public bool IsDue => Status is TreatmentPlanRunStatus.DueToday or TreatmentPlanRunStatus.Overdue;
 
+    /// <summary>
+    /// Tage seit der verpassten Frist: Interval ab der naechsten Faelligkeit,
+    /// Window ab dem Fensterende. 0, solange der Durchlauf nicht ueberfaellig ist.
+    /// </summary>
     public int OverdueDays(DateTime today)
-        => NextDueDate is null ? 0 : Math.Max(0, (today.Date - NextDueDate.Value.Date).Days);
+    {
+        var deadline = Mode == TreatmentPlanMode.Window ? WindowEnd : NextDueDate;
+        return Status != TreatmentPlanRunStatus.Overdue || deadline is null
+            ? 0
+            : Math.Max(0, (today.Date - deadline.Value.Date).Days);
+    }
 }

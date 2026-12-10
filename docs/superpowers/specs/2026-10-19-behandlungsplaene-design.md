@@ -71,8 +71,9 @@ Pro Paar (Kuh = `CowTreatment.EarTagNumber`, Medikament mit Plan):
    `AdministrationDate`, dann `CowTreatmentId` (stabil bei gleichem Zeitpunkt).
 2. Durchgehen. Gibt es einen offenen Durchlauf und **nimmt er die Gabe an**, zählt sie dazu.
    Sonst wird der offene Durchlauf geschlossen und die Gabe startet einen neuen.
-   - `Window` nimmt an, solange `Datum ≤ Fensterende`.
-   - `Interval` nimmt jede spätere Gabe an.
+   - `Window` und `Interval` nehmen jede spätere Gabe an – ein Plan läuft nicht aus
+     (Änderung 2026-12-10: vorher nahm `Window` nur Gaben bis zum Fensterende an, danach war
+     der Durchlauf `Incomplete` und die nächste Gabe startete einen neuen).
    - Ein abgebrochener Durchlauf nimmt nur Gaben bis einschließlich Abbruchtag an.
 3. Erreicht ein Durchlauf N Gaben, ist er sofort `Completed`; die nächste Gabe startet neu.
 4. Mehrere Gaben am selben Tag zählen einzeln (manche Präparate werden zweimal täglich gegeben).
@@ -83,13 +84,13 @@ Status eines Durchlaufs:
 | --- | --- | --- |
 | `Completed` | N Gaben erreicht | nein |
 | `Cancelled` | manuell abgebrochen (hat Vorrang vor allem außer `Completed`) | nein |
-| `Incomplete` | `Window`: Fenster vorbei, N nicht erreicht | nein |
-| `Overdue` | `Interval`: heute > nächste Fälligkeit | ja |
-| `DueToday` | `Interval`: heute = nächste Fälligkeit. `Window`: heute noch keine Gabe **und** verbleibende Gaben ≥ verbleibende Tage inkl. heute | ja |
+| `Overdue` | `Interval`: heute > nächste Fälligkeit. `Window`: Fenster vorbei, N nicht erreicht, heute noch keine Gabe | ja |
+| `DueToday` | `Interval`: heute = nächste Fälligkeit. `Window`: im Fenster, heute noch keine Gabe **und** verbleibende Gaben ≥ verbleibende Tage inkl. heute | ja |
 | `Upcoming` | sonst, solange offen | ja |
 
-`Window` kennt kein `Overdue`: nach Fensterende ist der Durchlauf `Incomplete`.
-`Interval` läuft nicht automatisch aus – dafür gibt es den Abbruch.
+Kein Modus läuft automatisch aus: ein offener Durchlauf endet nur mit der N-ten Gabe oder dem
+Abbruch. Beim `Window` ist das Fensterende eine Frist; überfällig zählt ab dem Tag danach.
+(Bis 2026-12-10 gab es zusätzlich `Incomplete` für abgelaufene `Window`-Durchläufe.)
 
 ## Datenmodell
 

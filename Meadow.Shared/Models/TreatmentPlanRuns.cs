@@ -40,9 +40,9 @@ public static class TreatmentPlanRuns
             var current = new List<CowTreatment>();
             foreach (var dose in doses)
             {
-                if (current.Count > 0 && !Accepts(current[0], dose, medicine, cancelByStart))
+                if (current.Count > 0 && !Accepts(current[0], dose, cancelByStart))
                 {
-                    result.Add(Close(current, medicine, cancelByStart, day, superseded: true));
+                    result.Add(Close(current, medicine, cancelByStart, day));
                     current = new List<CowTreatment>();
                 }
 
@@ -50,14 +50,14 @@ public static class TreatmentPlanRuns
 
                 if (current.Count == medicine.PlanDoseCount)
                 {
-                    result.Add(Close(current, medicine, cancelByStart, day, superseded: false));
+                    result.Add(Close(current, medicine, cancelByStart, day));
                     current = new List<CowTreatment>();
                 }
             }
 
             if (current.Count > 0)
             {
-                result.Add(Close(current, medicine, cancelByStart, day, superseded: false));
+                result.Add(Close(current, medicine, cancelByStart, day));
             }
         }
 
@@ -96,27 +96,22 @@ public static class TreatmentPlanRuns
 
     /// <summary>
     /// Nimmt der offene Durchlauf (erste Gabe <paramref name="first"/>) diese Gabe an?
-    /// Abgebrochen: nur bis einschliesslich Abbruchtag. Window: nur bis Fensterende.
-    /// Interval: jede spaetere Gabe.
+    /// Abgebrochen: nur bis einschliesslich Abbruchtag. Sonst jede spaetere Gabe -
+    /// in BEIDEN Modi: ein Plan laeuft nicht aus. Auch beim Window ist das
+    /// Fensterende nur eine Frist; eine Gabe danach zaehlt noch zum Durchlauf
+    /// und startet keinen neuen. Beenden laesst sich ein offener Durchlauf nur
+    /// durch die letzte Gabe oder den Abbruch.
     /// </summary>
     private static bool Accepts(
-        CowTreatment first, CowTreatment dose, Medicine medicine,
+        CowTreatment first, CowTreatment dose,
         IReadOnlyDictionary<Guid, TreatmentPlanCancellation> cancelByStart)
-    {
-        if (cancelByStart.TryGetValue(first.ClientId, out var cancellation)
-            && dose.AdministrationDate.Date > cancellation.CancelledOn.Date)
-        {
-            return false;
-        }
-
-        return medicine.PlanMode != TreatmentPlanMode.Window
-               || dose.AdministrationDate.Date <= WindowEnd(first, medicine);
-    }
+        => !(cancelByStart.TryGetValue(first.ClientId, out var cancellation)
+             && dose.AdministrationDate.Date > cancellation.CancelledOn.Date);
 
     private static TreatmentPlanRun Close(
         List<CowTreatment> doses, Medicine medicine,
         IReadOnlyDictionary<Guid, TreatmentPlanCancellation> cancelByStart,
-        DateTime today, bool superseded)
+        DateTime today)
     {
         var first = doses[0];
         var doseCount = medicine.PlanDoseCount!.Value;
@@ -134,13 +129,9 @@ public static class TreatmentPlanRuns
         }
         else if (cancellation is not null)
         {
+            // Nur ein abgebrochener Durchlauf wird geschlossen, ohne voll zu
+            // sein - Accepts lehnt sonst keine Gabe ab.
             status = TreatmentPlanRunStatus.Cancelled;
-        }
-        else if (superseded)
-        {
-            // Eine spaetere Gabe hat schon einen neuen Durchlauf begonnen -
-            // dieser ist vorbei, egal was "heute" sagt (z.B. vordatierte Gabe).
-            status = TreatmentPlanRunStatus.Incomplete;
         }
         else if (mode == TreatmentPlanMode.Window)
         {
@@ -148,11 +139,15 @@ public static class TreatmentPlanRuns
             var remainingDays = (windowEnd!.Value - today).Days + 1;
             var treatedToday = doses.Any(t => t.AdministrationDate.Date == today);
 
-            status = remainingDays <= 0
-                ? TreatmentPlanRunStatus.Incomplete
-                : !treatedToday && remainingDoses >= remainingDays
+            // Faellig, wenn heute noch nichts gegeben wurde und die offenen
+            // Gaben die verbleibenden Tage fuellen. Nach dem Fensterende sind
+            // keine Tage mehr uebrig - dann ist jeder Tag ohne Gabe
+            // ueberfaellig, bis der Durchlauf voll oder abgebrochen ist.
+            status = treatedToday || remainingDoses < remainingDays
+                ? TreatmentPlanRunStatus.Upcoming
+                : remainingDays > 0
                     ? TreatmentPlanRunStatus.DueToday
-                    : TreatmentPlanRunStatus.Upcoming;
+                    : TreatmentPlanRunStatus.Overdue;
         }
         else
         {

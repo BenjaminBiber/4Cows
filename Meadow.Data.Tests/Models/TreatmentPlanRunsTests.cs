@@ -121,23 +121,59 @@ public class TreatmentPlanRunsTests
     }
 
     [Fact]
-    public void Window_expired_without_all_doses_is_incomplete()
+    public void Window_past_end_without_all_doses_stays_active_and_is_overdue()
     {
+        // 3 in 5 Tagen ab Tag -10: Frist endete an Tag -6. Der Plan laeuft
+        // nicht aus, er ist ueberfaellig - gezaehlt ab dem Fensterende.
         var doses = new[] { Dose(Today.AddDays(-10)), Dose(Today.AddDays(-9)) };
         var run = Assert.Single(Build(Meds(Med(1, 3, TreatmentPlanMode.Window, 5)), doses));
-        Assert.Equal(TreatmentPlanRunStatus.Incomplete, run.Status);
-        Assert.False(run.IsActive);
+        Assert.Equal(TreatmentPlanRunStatus.Overdue, run.Status);
+        Assert.True(run.IsActive);
+        Assert.True(run.IsDue);
+        Assert.Equal(Today.AddDays(-6), run.WindowEnd);
+        Assert.Equal(6, run.OverdueDays(Today));
     }
 
     [Fact]
-    public void Dose_after_window_end_starts_new_run()
+    public void Dose_after_window_end_still_counts_to_the_run()
     {
         var doses = new[] { Dose(Today.AddDays(-10)), Dose(Today.AddDays(-2)) };
-        var runs = Build(Meds(Med(1, 3, TreatmentPlanMode.Window, 5)), doses);
+        var run = Assert.Single(Build(Meds(Med(1, 3, TreatmentPlanMode.Window, 5)), doses));
+
+        Assert.Equal(Today.AddDays(-10), run.StartDate);
+        Assert.Equal(2, run.DosesDone);
+        Assert.Equal(TreatmentPlanRunStatus.Overdue, run.Status);
+    }
+
+    [Fact]
+    public void Late_dose_after_window_end_completes_the_run()
+    {
+        var doses = new[] { Dose(Today.AddDays(-10)), Dose(Today.AddDays(-9)), Dose(Today.AddDays(-1)) };
+        var run = Assert.Single(Build(Meds(Med(1, 3, TreatmentPlanMode.Window, 5)), doses));
+        Assert.Equal(TreatmentPlanRunStatus.Completed, run.Status);
+        Assert.Equal(0, run.OverdueDays(Today));
+    }
+
+    [Fact]
+    public void Window_past_end_is_not_due_when_treated_today()
+    {
+        var doses = new[] { Dose(Today.AddDays(-10)), Dose(Today.AddHours(9)) };
+        var run = Assert.Single(Build(Meds(Med(1, 3, TreatmentPlanMode.Window, 5)), doses));
+        Assert.Equal(TreatmentPlanRunStatus.Upcoming, run.Status);
+        Assert.True(run.IsActive);
+        Assert.Equal(0, run.OverdueDays(Today));
+    }
+
+    [Fact]
+    public void Cancelled_window_run_takes_no_late_doses()
+    {
+        var start = Dose(Today.AddDays(-10));
+        var later = Dose(Today.AddDays(-2));
+        var runs = Build(Meds(Med(1, 3, TreatmentPlanMode.Window, 5)), new[] { start, later }, Cancel(start, Today.AddDays(-7)));
 
         Assert.Equal(2, runs.Count);
-        Assert.Equal(TreatmentPlanRunStatus.Incomplete, runs.Single(r => r.StartDate == Today.AddDays(-10)).Status);
-        Assert.True(runs.Single(r => r.StartDate == Today.AddDays(-2)).IsActive);
+        Assert.Equal(TreatmentPlanRunStatus.Cancelled, runs.Single(r => r.StartTreatmentClientId == start.ClientId).Status);
+        Assert.True(runs.Single(r => r.StartTreatmentClientId == later.ClientId).IsActive);
     }
 
     [Fact]
