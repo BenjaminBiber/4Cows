@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Meadow.Client/wwwroot/LOGO.png" alt="4Cows-Logo" width="128">
+</p>
+
 # 4Cows
 
 4Cows dient zur Dokumentation und Verwaltung von Klauen und Tierbehandlungen, mit Primären Fokus auf Rinder.
@@ -131,3 +135,7 @@ nicht möglich.
 ## Ideenspeicher
 - Anpassung der KPIs über eine Settings Seite
 - Weitere Einstellungen wie Standard-Werte für Klauenbehandlungen
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
