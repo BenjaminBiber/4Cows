@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Meadow.Shared.Lookups;
 using Meadow.Shared.Models;
 using Meadow.Shared.Services;
 
@@ -149,6 +150,14 @@ public class XLinkService : ICowSyncService
             .Select(c => c.LifeNumb)
             .Where(ln => !string.IsNullOrWhiteSpace(ln))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Vor dem ersten Schreibzugriff. Die Ausnahme landet in RefreshCowsAsync als
+        // LastSyncError im Status, wie jeder andere Fehlschlag.
+        var rejected = XLinkSyncGuard.RejectedReason(_cowService.Cows.Values, scraperLifeNums);
+        if (rejected != null)
+        {
+            throw new InvalidOperationException(rejected);
+        }
 
         // Mark IsGone only for IDENTIFIED cows (with an ear tag) that are no longer in XLink.
         // Calves have no ear tag and are never part of the scraper set, so they must be excluded
