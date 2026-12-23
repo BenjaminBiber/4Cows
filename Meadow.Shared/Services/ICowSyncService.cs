@@ -10,7 +10,7 @@ namespace Meadow.Shared.Services;
 public enum CowSyncSource
 {
     XLink,
-    HorizonAgent
+    Horizon
 }
 
 /// <summary>
@@ -32,20 +32,10 @@ public interface ICowSyncService
     /// <summary>Fehlermeldung des letzten fehlgeschlagenen Abgleichs.</summary>
     string? LastSyncError { get; }
 
-    // Nur bei HorizonAgent belegt, sonst null.
-
-    string? AgentVersion { get; }
-
-    string? AgentMachineName { get; }
-
-    DateTimeOffset? LastHeartbeatUtc { get; }
-
+    /// <summary>Wie viele Tiere Horizon zuletzt geliefert hat. Bei XLink immer null.</summary>
     int? LastSnapshotAnimalCount { get; }
 
-    /// <summary>Was der Agent zuletzt als eigenen Fehler gemeldet hat.</summary>
-    string? AgentLastError { get; }
-
-    /// <summary>XLink: Lauf starten. HorizonAgent: Abgleich beim Agenten anfordern.</summary>
+    /// <summary>Einmal abgleichen. Wirft, wenn es nicht klappt.</summary>
     Task RefreshCowsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Server: nichts zu tun. Browser: /api/cowsync/status lesen und die Felder setzen.</summary>

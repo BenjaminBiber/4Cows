@@ -48,7 +48,7 @@ public class HorizonSyncPlannerTests
         };
 
     private static HorizonSnapshot Snapshot(params HorizonAnimal[] animals)
-        => new() { AgentVersion = "1.0", MachineName = "TEST", Animals = animals.ToList() };
+        => new() { Animals = animals.ToList() };
 
     private static HorizonSyncPlan Plan(Cow[] cows, params HorizonAnimal[] animals)
         => HorizonSyncPlanner.Plan(cows, Snapshot(animals), () => "guid-1");

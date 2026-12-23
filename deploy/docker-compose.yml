@@ -34,12 +34,13 @@ services:
       DB_DB: 4cows_v2
       XLinkUrl: ${XLINK_URL:-http://192.168.50.9/Xlink/}
       XLinkID: ${XLINK_ID:-10672}
-      # HorizonAgent (Vorgabe) oder XLink. Nie schreiben beide: bei HorizonAgent laeuft
-      # kein XLink-Takt, bei XLink nimmt /api/horizon/snapshot nichts an.
-      CowSyncSource: ${COW_SYNC_SOURCE:-HorizonAgent}
-      # Gemeinsames Geheimnis mit dem Agenten (appsettings.json -> Meadow:ApiKey).
-      # Leer = /api/horizon/* antwortet 404.
-      HorizonAgent__ApiKey: ${HORIZON_AGENT_KEY:-}
+      # Horizon (Vorgabe) oder XLink. Es laeuft immer nur eine Quelle.
+      CowSyncSource: ${COW_SYNC_SOURCE:-Horizon}
+      # Adresse und Schluessel des Programms Meadow.Horizon auf dem Horizon-PC. Beide
+      # Zeilen fuer die .env liefert dort der Knopf "Meadow-Einstellungen kopieren".
+      # Leer = kein Abgleich, der Grund steht unter "Datenbank Informationen".
+      Horizon__BaseUrl: ${HORIZON_URL:-}
+      Horizon__ApiKey: ${HORIZON_KEY:-}
       # Demo__Enabled: "false"   # Vorgabe. true macht "/" zur Marketing-Seite
       #                            und setzt die Daten naechtlich zurueck.
       # Kpi__AllowScriptValidation: "false"  # fuehrt SQL aus dem Anfragerumpf

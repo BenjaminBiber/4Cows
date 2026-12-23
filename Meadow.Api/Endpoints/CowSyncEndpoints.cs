@@ -11,12 +11,9 @@ namespace Meadow.Api.Endpoints;
 /// eine frisch eingestallte Kuh sehen wollte, wartete oder startete den
 /// Server neu.
 ///
-/// Zwei Quellen, ein Paar Adressen: bei CowSyncSource = XLink startet hier der
-/// Scraper-Lauf (XLinkRunner), bei HorizonAgent wird nur die Anforderung
-/// gesetzt, die der Agent beim naechsten Lebenszeichen abholt. XLinkService
-/// und HorizonSyncService selbst bleiben unveraendert; was hier dazukommt, ist
-/// ausschliesslich die Frage, WER den Lauf startet und wie der Aufrufer
-/// erfaehrt, wie es ausging.
+/// Zwei Quellen, ein Paar Adressen: welche der beiden CowSyncRunner anstoesst,
+/// entscheidet CowSyncSource. Hier geht es ausschliesslich darum, WER den Lauf
+/// startet und wie der Aufrufer erfaehrt, wie es ausging.
 /// </summary>
 public static class CowSyncEndpoints
 {
@@ -28,10 +25,8 @@ public static class CowSyncEndpoints
         //
         // Deshalb hier auch kein BumpsOnWrite: zum Zeitpunkt dieser Antwort
         // hat sich an der Kuh-Tabelle noch nichts geaendert. Den Zaehler
-        // erhoeht XLinkRunner, wenn der Lauf durch ist; auf dem Horizon-Weg
-        // der Snapshot-Endpunkt, wenn der Agent geliefert hat.
-        api.MapPost("/cowsync/refresh", (XLinkRunner runner, HorizonSyncService horizon,
-            CowSyncOptions cowSync, DemoOptions demo) =>
+        // erhoeht CowSyncRunner, wenn der Lauf durch ist.
+        api.MapPost("/cowsync/refresh", (CowSyncRunner runner, DemoOptions demo) =>
         {
             // 403 im Demo-Modus, und zwar bevor irgendetwas startet.
             //
@@ -53,18 +48,9 @@ public static class CowSyncEndpoints
                     statusCode: StatusCodes.Status403Forbidden);
             }
 
-            if (cowSync.Source == CowSyncSource.HorizonAgent)
-            {
-                // Kein 409-Fall: eine zweite Anforderung ueberschreibt nur die
-                // erste. Es laeuft hier nichts, was gegeneinander arbeiten
-                // koennte - der Abgleich passiert beim Agenten.
-                horizon.RequestSync();
-                return Results.Accepted(value: new { started = true });
-            }
-
             // 409 und nicht "noch einen starten": zwei Laeufe wuerden auf
             // demselben Kuh-Cache gegeneinander arbeiten. Die Begruendung
-            // steht ausfuehrlich am Kopf von XLinkRunner.
+            // steht ausfuehrlich am Kopf von CowSyncRunner.
             if (!runner.TryStart())
             {
                 return Results.Problem(
@@ -88,33 +74,22 @@ public static class CowSyncEndpoints
         // sagen lastSyncUtc = null und running = false zusammen genommen sonst
         // faelschlich "aktiv, nur noch nie gelaufen" - denselben Fehlschluss
         // faengt DatabaseInfoDialog.razor heute mit derselben Abfrage ab.
-        //
-        // running heisst je Quelle etwas anderes, meint aber dasselbe: beim
-        // XLink-Weg laeuft gerade ein Lauf, beim Horizon-Weg steht eine
-        // Anforderung offen, auf die der Agent noch nicht geantwortet hat.
-        api.MapGet("/cowsync/status", (ICowSyncService cowSync, XLinkRunner runner,
-            HorizonSyncService horizon, CowSyncOptions options, DemoOptions demo) =>
+        api.MapGet("/cowsync/status", (ICowSyncService cowSync, CowSyncRunner runner,
+            CowSyncOptions options, DemoOptions demo, IConfiguration configuration) =>
             Results.Ok(new
             {
                 source = options.Source,
                 lastSyncUtc = cowSync.LastSyncUtc,
                 lastSyncSucceeded = cowSync.LastSyncSucceeded,
                 lastSyncError = cowSync.LastSyncError,
-                running = options.Source == CowSyncSource.XLink ? runner.IsRunning : horizon.IsSyncPending,
+                running = runner.IsRunning,
                 enabled = !demo.Enabled,
 
-                // Nur der XLink-Weg hat einen Takt und eine Adresse. Auf dem
-                // Horizon-Weg bestimmt der Agent, wann er liefert.
-                intervalHours = options.Source == CowSyncSource.XLink
-                    ? InfrastructureEndpoints.XLinkIntervalHours()
-                    : (double?)null,
-                url = options.Source == CowSyncSource.XLink ? InfrastructureEndpoints.XLinkUrl() : null,
-
-                agentVersion = cowSync.AgentVersion,
-                agentMachineName = cowSync.AgentMachineName,
-                lastHeartbeatUtc = cowSync.LastHeartbeatUtc,
-                lastSnapshotAnimalCount = cowSync.LastSnapshotAnimalCount,
-                agentLastError = cowSync.AgentLastError
+                intervalHours = options.Interval.TotalHours,
+                url = options.Source == CowSyncSource.XLink
+                    ? InfrastructureEndpoints.XLinkUrl()
+                    : configuration["Horizon:BaseUrl"],
+                lastSnapshotAnimalCount = cowSync.LastSnapshotAnimalCount
             })).WithName("CowSyncStatus");
 
         return api;

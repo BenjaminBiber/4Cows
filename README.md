@@ -14,7 +14,7 @@ Meadow dient zur Dokumentation und Verwaltung von Klauen und Tierbehandlungen, m
 - Planen von Klauen- und Tierbehandlungen
 - Dark- & Lightmode
 - Exportieren der Klauen- und Kuhbehandlungen als Excel-Dokument
-- Übernehmen des Kuhbestands aus Lely Horizon, über den Horizon-Agenten oder XLink
+- Übernehmen des Kuhbestands aus Lely Horizon, direkt oder über XLink
 - Medikamente mit Dosiereinheit, Standarddosierung und Standard-Verabreichungsart
   pflegen; alles belegt die Behandlungs-Dialoge vor
 
@@ -84,14 +84,14 @@ services:
 Meadow übernimmt den Kuhbestand aus Lely Horizon. Dafür gibt es zwei Wege, von denen immer nur
 einer aktiv ist. Welcher, legt die Umgebungsvariable `CowSyncSource` am Dienst `meadow` fest:
 
-| | Horizon-Agent (Standard, empfohlen) | XLink |
+| | Horizon (Standard, empfohlen) | XLink |
 |---|---|---|
-| `CowSyncSource` | `HorizonAgent` | `XLink` |
-| Funktionsweise | Windows-Dienst auf dem Horizon-PC schickt den Bestand an Meadow | Meadow ruft die XLink-Weboberfläche ab |
-| Verbindung | Horizon-PC → Meadow | Meadow → XLink-Server |
+| `CowSyncSource` | `Horizon` | `XLink` |
+| Funktionsweise | Meadow holt den Bestand vom Programm Meadow.Horizon auf dem Horizon-PC | Meadow ruft die XLink-Weboberfläche ab |
+| Verbindung | Meadow → Horizon-PC | Meadow → XLink-Server |
 | Übernommen werden | Halsbandnummer, Ohrmarke, Abgang, Ort, Gruppe, Beschreibung | Halsbandnummer, Ohrmarke, Abgang |
-| Takt | alle 15 Minuten | beim Start, danach alle 24 Stunden |
-| Installation | Agent auf dem Horizon-PC | keine, nur Umgebungsvariablen |
+| Takt | beim Start, danach alle 15 Minuten | beim Start, danach alle 24 Stunden |
+| Installation | eine EXE auf dem Horizon-PC | keine, nur Umgebungsvariablen |
 
 Von Hand lässt sich der Abgleich in den Einstellungen bei den Kuh-Stammdaten über
 **Von Horizon aktualisieren** bzw. **Von XLink aktualisieren** anstoßen. Den letzten Stand und
@@ -102,44 +102,28 @@ Die folgenden Variablen kommen in der Compose-Datei von oben unter `environment`
 `deploy/docker-compose.yml` benutzt, trägt die Werte in die `.env` ein, siehe
 [deploy/README.md](deploy/README.md).
 
-### Horizon-Agent
+### Horizon
 
-Der Agent liest den Bestand direkt aus der Horizon-Datenbank und schickt ihn an Meadow. Der
-Horizon-PC muss Meadow dafür über das Netz erreichen, umgekehrt ist kein Zugriff nötig.
+Auf dem Horizon-PC läuft [Meadow.Horizon](https://github.com/BenjaminBiber/Meadow.Horizon), ein
+kleines Programm neben der Uhr. Es liest die Horizon-Datenbank und stellt sie nur lesend im
+lokalen Netz bereit. Der Server, auf dem Meadow läuft, muss den Horizon-PC dafür über HTTP erreichen.
 
-1. Gemeinsamen Schlüssel erzeugen:
-
-   ```
-   openssl rand -hex 32
-   ```
-
-2. Schlüssel bei Meadow eintragen:
+1. `Meadow.Horizon.exe` aus dem
+   [neuesten Release](https://github.com/BenjaminBiber/Meadow.Horizon/releases/latest) auf dem
+   Horizon-PC in einen festen Ordner legen und starten.
+2. Im Fenster **Verbindung testen**, dann **Im lokalen Netz freigeben** anhaken und speichern.
+3. Adresse und Schlüssel bei Meadow eintragen. Beides liefert der Knopf
+   **Meadow-Einstellungen kopieren**:
 
    ```yaml
-   CowSyncSource: "HorizonAgent"
-   HorizonAgent__ApiKey: "<Schlüssel>"
+   CowSyncSource: "Horizon"
+   Horizon__BaseUrl: "http://<Adresse des Horizon-PCs>:5760"
+   Horizon__ApiKey: "<Schlüssel>"
    ```
 
-   Ohne `HorizonAgent__ApiKey` nimmt Meadow nichts vom Agenten an (Antwort `404`).
-
-3. Auf dem Horizon-PC `Meadow.HorizonAgent-<version>-win-x64.zip` aus dem GitHub-Release
-   entpacken und in der `appsettings.json` Adresse und Schlüssel eintragen:
-
-   ```json
-   "Meadow": {
-     "BaseUrl": "http://<Meadow-Server-IP>:5750/",
-     "ApiKey": "<Schlüssel>",
-     "SnapshotIntervalMinutes": 15,
-     "HeartbeatSeconds": 60
-   }
-   ```
-
-4. Probelauf, liest nur und schickt nichts: `Meadow.HorizonAgent.exe --dry-run`
-5. `install.ps1` als Administrator ausführen, dann `Start-Service MeadowHorizonAgent`.
-
-Voraussetzungen auf dem Horizon-PC (unter anderem der Nur-Lese-Benutzer in der
-Horizon-Datenbank), Updates und Fehlersuche stehen in
-[Meadow.HorizonAgent/README.md](Meadow.HorizonAgent/README.md).
+Dasselbe Programm bringt einen MCP-Server mit, über den Claude alle Tier- und Roboterdaten
+abfragen kann. Wer noch den früheren Windows-Dienst (Horizon-Agent) benutzt, findet den Umstieg in
+[deploy/README.md](deploy/README.md).
 
 Zum Schutz lehnt Meadow einen leeren Bestand ab, ebenso einen, bei dem mehr als die Hälfte der
 aktiven Kühe abgehen würde (ab 10 aktiven Kühen).

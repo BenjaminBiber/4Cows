@@ -101,37 +101,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-
-      - name: Horizon-Agent veroeffentlichen
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Nicht ueber PublishProfile=win-x64: dessen PublishDir steht mit
-          # Backslashes in der pubxml und ergaebe auf Linux einen Ordner namens
-          # "bin\publish\win-x64\". Die Eigenschaften deshalb direkt setzen.
-          # -p:Version ist der Grund, warum der Agent spaeter ueberhaupt seine
-          # Release-Version meldet - ohne sie bleibt es beim Standard 1.0.0.
-          # IncludeSourceRevisionInInformationalVersion=false, weil .NET sonst
-          # "+<commit-sha>" anhaengt - MeadowClient liest genau diese
-          # InformationalVersion und meldet sie als AgentVersion an Meadow.
-          dotnet publish Meadow.HorizonAgent/Meadow.HorizonAgent.csproj \
-            -c Release -r win-x64 --self-contained true \
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-            -p:Version=${{ steps.version.outputs.version }} \
-            -p:IncludeSourceRevisionInInformationalVersion=false \
-            -o publish/win-x64
-          ls -la publish/win-x64
-          # Ein stillschweigend leeres Release waere schlimmer als ein roter Lauf.
-          for f in Meadow.HorizonAgent.exe install.ps1 uninstall.ps1; do
-            test -f "publish/win-x64/$f" || { echo "Fehlt im Publish-Ordner: $f" >&2; exit 1; }
-          done
-          cd publish/win-x64
-          zip -r "../../Meadow.HorizonAgent-${{ steps.version.outputs.version }}-win-x64.zip" .
-
       # Erst nach dem Image-Push: ein Release, zu dem es kein Image gibt,
       # fuehrt in die Irre.
       - name: Tag und Release
@@ -149,14 +118,8 @@ jobs:
           git push origin "$TAG"
           # --notes zuerst, --generate-notes haengt die Commits seit dem
           # Vorgaenger-Tag darunter.
-          notes=$(printf '%s\n\n%s\n' \
-            "Docker-Image: \`benjaminbiber/4cows:$VERSION\` (auch als \`:latest\`)." \
-            "Horizon-Agent aktualisieren: ZIP entpacken und nach \`Meadow.HorizonAgent/README.md\`, Abschnitt \"Update\", vorgehen - \`appsettings.json\` dabei behalten.")
-          gh release create "$TAG" --title "$TAG" --generate-notes --notes "$notes" \
-            "Meadow.HorizonAgent-$VERSION-win-x64.zip" \
-            publish/win-x64/Meadow.HorizonAgent.exe \
-            publish/win-x64/install.ps1 \
-            publish/win-x64/uninstall.ps1
+          notes="Docker-Image: \`benjaminbiber/4cows:$VERSION\` (auch als \`:latest\`)."
+          gh release create "$TAG" --title "$TAG" --generate-notes --notes "$notes"
 
       - name: Probelauf-Hinweis
         if: ${{ inputs.dry_run }}

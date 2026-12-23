@@ -35,19 +35,7 @@ public class XLinkService : ICowSyncService
 
     public CowSyncSource Source => CowSyncSource.XLink;
 
-    // Die Agent-Felder gehoeren zum Horizon-Weg. Hier bleiben sie leer, statt
-    // sie aus der Naht zu nehmen: der Status-Endpunkt beantwortet beide
-    // Quellen mit demselben Rumpf.
-
-    public string? AgentVersion => null;
-
-    public string? AgentMachineName => null;
-
-    public DateTimeOffset? LastHeartbeatUtc => null;
-
     public int? LastSnapshotAnimalCount => null;
-
-    public string? AgentLastError => null;
 
     /// <summary>Auf dem Server nichts zu tun - die Felder stehen hier schon.</summary>
     public Task LoadStatusAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;

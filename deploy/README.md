@@ -14,8 +14,7 @@ dabei die Art der Aenderung ab (`major` / `minor` / `patch`). Sie errechnet dara
 die naechste Version aus dem letzten `v*`-Tag, schiebt das Image unter
 `benjaminbiber/4cows:<version>` **und** weiterhin unter `:latest` – dieser Tag
 steht in `docker-compose.yml` und bleibt der zuletzt veroeffentlichte Stand –,
-legt den Tag `v<version>` an und haengt den Horizon-Agenten (ZIP, `.exe`,
-`install.ps1`, `uninstall.ps1`) an das zugehoerige GitHub-Release. Mit
+legt den Tag `v<version>` an und erzeugt dazu ein GitHub-Release. Mit
 `dry_run: true` laeuft alles ohne Push, Tag und Release durch.
 
 ## Warum ueberhaupt ein Zertifikat
@@ -68,23 +67,32 @@ einziger Port nach aussen offen sein.**
 7. Falls das Hofnetz einen anderen Bereich benutzt: beide Vorkommen von
    `192.168.50.` anpassen (compose-Ports, `XLinkUrl`).
 
-## Kuh-Abgleich: Horizon-Agent oder XLink
+## Kuh-Abgleich: Horizon oder XLink
 
-Vorgabe ist der Horizon-Agent (`Meadow.HorizonAgent/README.md`): er läuft auf dem
-Horizon-PC und meldet sich über `/api/horizon/snapshot` und `/heartbeat`. Dafür ein
-gemeinsames Geheimnis anlegen und in die `.env` neben `docker-compose.yml` eintragen:
+Vorgabe ist Horizon: auf dem Horizon-PC läuft das Tray-Programm
+[Meadow.Horizon](https://github.com/BenjaminBiber/Meadow.Horizon), und Meadow holt dort
+alle 15 Minuten den Bestand. Im Programm **Im lokalen Netz freigeben** einschalten, auf
+**Meadow-Einstellungen kopieren** klicken und die zwei Zeilen in die `.env` neben
+`docker-compose.yml` einfügen:
 
 ```
-openssl rand -hex 32
+HORIZON_URL=http://<Adresse des Horizon-PCs>:5760
+HORIZON_KEY=<Schlüssel>
 ```
 
-Das Ergebnis als `HORIZON_AGENT_KEY` in die `.env`, denselben Wert als `Meadow:ApiKey` in
-die `appsettings.json` des Agenten auf dem Horizon-PC.
+Der Horizon-PC braucht dafür eine feste DHCP-Reservierung. Solange das Programm dort noch
+nicht läuft, `COW_SYNC_SOURCE=XLink` setzen, sonst findet kein Abgleich statt.
 
-**Wichtig:** Solange der Agent noch nicht installiert ist (Ticket 11), `COW_SYNC_SOURCE=XLink`
-in der `.env` setzen – sonst läuft weder der XLink-Takt noch nimmt `/api/horizon/snapshot`
-etwas an, und es findet gar kein Abgleich statt. Nach der Installation des Agenten
-`COW_SYNC_SOURCE` wieder entfernen oder auf `HorizonAgent` setzen.
+### Umstieg vom alten Horizon-Agent
+
+Den Windows-Dienst `MeadowHorizonAgent` gibt es nicht mehr, und `/api/horizon/*` auch
+nicht. Ohne Lücke geht es so:
+
+1. `COW_SYNC_SOURCE=XLink` in die `.env`, `docker compose up -d`.
+2. Auf dem Horizon-PC das alte `uninstall.ps1` als Administrator ausführen.
+3. Meadow.Horizon einrichten und freigeben, `HORIZON_URL` und `HORIZON_KEY` eintragen.
+4. `COW_SYNC_SOURCE` und `HORIZON_AGENT_KEY` aus der `.env` löschen, dann
+   `docker compose pull && docker compose up -d`.
 
 ## Gegenprobe nach dem Start
 
