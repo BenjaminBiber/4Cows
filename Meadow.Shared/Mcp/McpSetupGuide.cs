@@ -22,7 +22,7 @@ public sealed record McpInfo(bool Enabled, string Url, bool TokenRequired, IRead
 /// </summary>
 public static class McpSetupGuide
 {
-    public const string ServerName = "4cows";
+    public const string ServerName = "meadow";
     public const string TokenPlaceholder = "<DEIN_TOKEN>";
     public const string SetupPath = "/api/mcp/setup";
     public const string McpPath = "/api/mcp";
@@ -82,9 +82,9 @@ public static class McpSetupGuide
     public static string BuildMarkdown(McpInfo info)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("# 4Cows MCP-Server – Einrichtung");
+        sb.AppendLine("# Meadow MCP-Server – Einrichtung");
         sb.AppendLine();
-        sb.AppendLine("4Cows dokumentiert Kuh- und Klauenbehandlungen. Über diesen MCP-Server kann Claude die Daten lesen und neue Einträge anlegen oder bestehende ändern. Löschen ist bewusst nur in der Oberfläche möglich.");
+        sb.AppendLine("Meadow dokumentiert Kuh- und Klauenbehandlungen. Über diesen MCP-Server kann Claude die Daten lesen und neue Einträge anlegen oder bestehende ändern. Löschen ist bewusst nur in der Oberfläche möglich.");
         sb.AppendLine();
 
         if (!info.Enabled)
@@ -123,7 +123,7 @@ public static class McpSetupGuide
         sb.AppendLine(ClaudeDesktopJson(info.Url, info.TokenRequired));
         sb.AppendLine("```");
         sb.AppendLine();
-        sb.AppendLine("Ist 4Cows über HTTPS öffentlich erreichbar, kann die URL auch direkt unter Einstellungen → Konnektoren → „Benutzerdefinierten Konnektor hinzufügen“ eingetragen werden (nur ohne Token möglich).");
+        sb.AppendLine("Ist Meadow über HTTPS öffentlich erreichbar, kann die URL auch direkt unter Einstellungen → Konnektoren → „Benutzerdefinierten Konnektor hinzufügen“ eingetragen werden (nur ohne Token möglich).");
         sb.AppendLine();
 
         sb.AppendLine("## Begriffe");

@@ -83,7 +83,7 @@ window.meadowMenu = {
 /* Text in die Zwischenablage (Einstellungen -> MCP).
 
    navigator.clipboard gibt es nur in einem sicheren Kontext (HTTPS oder
-   localhost). Auf dem Hof laeuft 4Cows oft als http://192.168.x.y - dort
+   localhost). Auf dem Hof laeuft Meadow oft als http://192.168.x.y - dort
    faellt das auf das alte execCommand ueber ein unsichtbares Textfeld
    zurueck. */
 window.meadowClipboard = {
