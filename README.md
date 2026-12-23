@@ -11,15 +11,17 @@
 - Planen von Klauen- und Tierbehandlungen
 - Dark- & Lightmode
 - Exportieren der Klauen- und Kuhbehandlungen als Excel-Dokument
-- Auswerten von Lely Horizon Daten über einen Xlink-Scraper
+- Übernehmen des Kuhbestands aus Lely Horizon, über den Horizon-Agenten oder XLink
 - Medikamente mit Dosiereinheit, Standarddosierung und Standard-Verabreichungsart
   pflegen; alles belegt die Behandlungs-Dialoge vor
 
 ## Installation
 
-Um 4Cows zu installieren wird Docker Compose empfohlen. Hierbei muss noch die IP Adresse des XLink-Servers eingetragen werden
+Um 4Cows zu installieren wird Docker Compose empfohlen. Datenbank und Tabellen legt 4Cows beim
+Start selbst an. Woher der Kuhbestand kommt, wird danach unter [Kuh-Abgleich](#kuh-abgleich)
+eingerichtet.
 
-```docker-compse
+```yaml
 version: '3.8'
 
 networks:
@@ -29,7 +31,7 @@ networks:
 services:
   4Cows:
     container_name: 4Cows
-    image: benjaminbiber/4cows:PreRelease19
+    image: benjaminbiber/4cows:latest
     depends_on:
       - 4Cows-DB
     ports:
@@ -39,12 +41,10 @@ services:
       DB_User: "root" 
       DB_Password: "4cows"
       DB_DB: "4cows_v2"
-      XLinkUrl: "http://<Xlink-Server-IP>/Xlink/"
-      XLinkID: "10672"
       # Nur fuer eine oeffentliche Demo-Instanz. Ist Demo__Enabled gesetzt,
       # zeigt "/" eine Landing-Page statt des Dashboards, das Dashboard liegt
       # dann unter "/app". Ausserdem werden Beispieldaten angelegt, der
-      # XLink-Sync abgeschaltet und die Daten jede Nacht zurueckgesetzt.
+      # Kuh-Abgleich abgeschaltet und die Daten jede Nacht zurueckgesetzt.
       # Achtung: nur "true"/"false" werden erkannt, nicht "1" oder "yes".
       # Demo__Enabled: "true"
       # Demo__ResetHour: "3"
@@ -68,11 +68,89 @@ services:
 
 ## Kuh-Abgleich
 
-Der Bestand (Tiere, Ort, Gruppe, Beschreibung, Abgang) wird aus Lely Horizon übernommen –
-wahlweise über den **Horizon-Agenten** (empfohlen, läuft als Windows-Dienst auf dem
-Horizon-PC, siehe `Meadow.HorizonAgent/README.md`) oder über den älteren XLink-Scraper.
-Welche Quelle aktiv ist, legt `CowSyncSource` in `deploy/docker-compose.yml` fest; Details
-und das gemeinsame Geheimnis (`HorizonAgent__ApiKey`) stehen in `deploy/README.md`.
+4Cows übernimmt den Kuhbestand aus Lely Horizon. Dafür gibt es zwei Wege, von denen immer nur
+einer aktiv ist. Welcher, legt die Umgebungsvariable `CowSyncSource` am Dienst `4Cows` fest:
+
+| | Horizon-Agent (Standard, empfohlen) | XLink |
+|---|---|---|
+| `CowSyncSource` | `HorizonAgent` | `XLink` |
+| Funktionsweise | Windows-Dienst auf dem Horizon-PC schickt den Bestand an 4Cows | 4Cows ruft die XLink-Weboberfläche ab |
+| Verbindung | Horizon-PC → 4Cows | 4Cows → XLink-Server |
+| Übernommen werden | Halsbandnummer, Ohrmarke, Abgang, Ort, Gruppe, Beschreibung | Halsbandnummer, Ohrmarke, Abgang |
+| Takt | alle 15 Minuten | beim Start, danach alle 24 Stunden |
+| Installation | Agent auf dem Horizon-PC | keine, nur Umgebungsvariablen |
+
+Von Hand lässt sich der Abgleich in den Einstellungen bei den Kuh-Stammdaten über
+**Von Horizon aktualisieren** bzw. **Von XLink aktualisieren** anstoßen. Den letzten Stand und
+Fehler zeigt der Dialog **Datenbank Informationen**.
+
+Die folgenden Variablen kommen in der Compose-Datei von oben unter `environment` des Dienstes
+`4Cows`. Danach `docker compose up -d` erneut ausführen. Wer stattdessen
+`deploy/docker-compose.yml` benutzt, trägt die Werte in die `.env` ein, siehe
+[deploy/README.md](deploy/README.md).
+
+### Horizon-Agent
+
+Der Agent liest den Bestand direkt aus der Horizon-Datenbank und schickt ihn an 4Cows. Der
+Horizon-PC muss 4Cows dafür über das Netz erreichen, umgekehrt ist kein Zugriff nötig.
+
+1. Gemeinsamen Schlüssel erzeugen:
+
+   ```
+   openssl rand -hex 32
+   ```
+
+2. Schlüssel bei 4Cows eintragen:
+
+   ```yaml
+   CowSyncSource: "HorizonAgent"
+   HorizonAgent__ApiKey: "<Schlüssel>"
+   ```
+
+   Ohne `HorizonAgent__ApiKey` nimmt 4Cows nichts vom Agenten an (Antwort `404`).
+
+3. Auf dem Horizon-PC `Meadow.HorizonAgent-<version>-win-x64.zip` aus dem GitHub-Release
+   entpacken und in der `appsettings.json` Adresse und Schlüssel eintragen:
+
+   ```json
+   "Meadow": {
+     "BaseUrl": "http://<4Cows-Server-IP>:5750/",
+     "ApiKey": "<Schlüssel>",
+     "SnapshotIntervalMinutes": 15,
+     "HeartbeatSeconds": 60
+   }
+   ```
+
+4. Probelauf, liest nur und schickt nichts: `Meadow.HorizonAgent.exe --dry-run`
+5. `install.ps1` als Administrator ausführen, dann `Start-Service MeadowHorizonAgent`.
+
+Voraussetzungen auf dem Horizon-PC (unter anderem der Nur-Lese-Benutzer in der
+Horizon-Datenbank), Updates und Fehlersuche stehen in
+[Meadow.HorizonAgent/README.md](Meadow.HorizonAgent/README.md).
+
+Zum Schutz lehnt 4Cows einen leeren Bestand ab, ebenso einen, bei dem mehr als die Hälfte der
+aktiven Kühe abgehen würde (ab 10 aktiven Kühen).
+
+### XLink
+
+Der ältere Weg: 4Cows liest die Berichtstabelle der XLink-Weboberfläche aus. Der Server, auf dem
+4Cows läuft, muss den XLink-Server dafür über HTTP erreichen.
+
+```yaml
+CowSyncSource: "XLink"
+XLinkUrl: "http://<XLink-Server-IP>/Xlink/"
+XLinkID: "10672"
+```
+
+| Umgebungsvariable | Bedeutung |
+|---|---|
+| `CowSyncSource` | Muss auf `XLink` stehen, sonst werden die übrigen Werte nicht benutzt. |
+| `XLinkUrl` | Adresse der XLink-Weboberfläche, **mit** Schrägstrich am Ende. |
+| `XLinkID` | Nummer des XLink-Berichts (`ReportTable.aspx?id=…`). Der Bericht muss in den ersten beiden Spalten Halsbandnummer und Ohrmarke enthalten. Standard: `10672`. |
+| `XLinkSyncIntervalHours` | Optional. Abstand zwischen zwei Abgleichen in Stunden. Standard: `24`. |
+
+Kühe mit Ohrmarke, die im Bericht fehlen, werden als abgegangen markiert. Der Bericht muss also
+den **gesamten** Bestand enthalten. Die Schutzregeln des Horizon-Agenten gelten hier nicht.
 
 ## Demo-Modus
 
@@ -97,12 +175,12 @@ Was sich damit ändert:
 | `/` | Dashboard, wie bisher | Landing-Page |
 | `/app` | Dashboard (Alias) | Dashboard |
 | Daten | nur KPI- und Standardwerte | zusätzlich Beispieldaten |
-| XLink-Sync | aktiv | **aus** |
+| Kuh-Abgleich | aktiv | **aus** |
 | Nachts um `ResetHour` | – | Beispieldaten werden neu erzeugt |
 
-Der XLink-Sync ist im Demo-Modus abgeschaltet, weil er jede Kuh als
-abgegangen markieren würde, die der Scraper nicht liefert – die
-Beispieltiere wären danach in keiner Auswahl mehr sichtbar.
+Der Kuh-Abgleich ist im Demo-Modus abgeschaltet, weil er die Beispieltiere
+nicht kennt und sie als abgegangen markieren würde – sie wären danach
+in keiner Auswahl mehr sichtbar.
 
 ## Claude anbinden (MCP)
 
