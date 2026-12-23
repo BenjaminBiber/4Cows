@@ -1,4 +1,4 @@
-# Lokale Entwicklungs-Datenbank für 4Cows.
+# Lokale Entwicklungs-Datenbank für Meadow.
 #
 # Zieht nur MariaDB (+ Adminer als Web-UI) hoch. Die App selbst läuft beim
 # Entwickeln lokal per `dotnet run --project Meadow.Api`.

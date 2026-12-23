@@ -23,7 +23,7 @@ public class McpSetupGuideTests
     {
         var cmd = McpSetupGuide.ClaudeCodeCommand(Url, tokenRequired: false);
 
-        Assert.Equal($"claude mcp add --transport http 4cows {Url}", cmd);
+        Assert.Equal($"claude mcp add --transport http meadow {Url}", cmd);
     }
 
     [Fact]

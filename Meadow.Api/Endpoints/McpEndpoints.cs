@@ -31,7 +31,7 @@ public static class McpEndpoints
 
     /// <summary>Was Claude beim Verbinden als Server-Anweisung mitbekommt.</summary>
     internal const string ServerInstructions =
-        "4Cows dokumentiert Kuh- und Klauenbehandlungen eines Milchviehbetriebs. " +
+        "Meadow dokumentiert Kuh- und Klauenbehandlungen eines Milchviehbetriebs. " +
         "Kühe werden über Ohrmarke, Cow-ID oder Halsbandnummer angesprochen; Kälber haben nur eine Halsbandnummer. " +
         "Klauen und Euterviertel: LV = links vorne, RV = rechts vorne, LH = links hinten, RH = rechts hinten. " +
         "Medikamente, Wie/Wo, Behandlungsgründe und Klauenbefunde müssen in den Basisdaten existieren (list_base_data). " +

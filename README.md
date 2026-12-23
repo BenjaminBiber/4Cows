@@ -1,10 +1,13 @@
 <p align="center">
-  <img src="Meadow.Client/wwwroot/LOGO.png" alt="4Cows-Logo" width="128">
+  <img src="Meadow.Client/wwwroot/LOGO.png" alt="Meadow-Logo" width="128">
 </p>
 
-# 4Cows
+# Meadow
 
-4Cows dient zur Dokumentation und Verwaltung von Klauen und Tierbehandlungen, mit Primären Fokus auf Rinder.
+Meadow dient zur Dokumentation und Verwaltung von Klauen und Tierbehandlungen, mit Primären Fokus auf Rinder.
+
+**[Demo ansehen: meadow.benjaminbiber.de](https://meadow.benjaminbiber.de)**
+
 ## Funktionen
 
 - Speichern und Verwalten von Klauen- und Tierbehandlungen
@@ -17,7 +20,7 @@
 
 ## Installation
 
-Um 4Cows zu installieren wird Docker Compose empfohlen. Datenbank und Tabellen legt 4Cows beim
+Um Meadow zu installieren wird Docker Compose empfohlen. Datenbank und Tabellen legt Meadow beim
 Start selbst an. Woher der Kuhbestand kommt, wird danach unter [Kuh-Abgleich](#kuh-abgleich)
 eingerichtet.
 
@@ -25,19 +28,21 @@ eingerichtet.
 version: '3.8'
 
 networks:
-  4cows-network: 
+  meadow-network: 
     driver: bridge
 
 services:
-  4Cows:
-    container_name: 4Cows
+  meadow:
+    container_name: meadow
     image: benjaminbiber/4cows:latest
+    restart: unless-stopped
     depends_on:
-      - 4Cows-DB
+      meadow-db:
+        condition: service_healthy
     ports:
       - "5750:8080"
     environment:
-      DB_SERVER: "4Cows-DB"  
+      DB_SERVER: "meadow-db"  
       DB_User: "root" 
       DB_Password: "4cows"
       DB_DB: "4cows_v2"
@@ -49,11 +54,12 @@ services:
       # Demo__Enabled: "true"
       # Demo__ResetHour: "3"
     networks:
-      - 4cows-network 
+      - meadow-network 
 
-  4Cows-DB:
+  meadow-db:
     image: mariadb:latest
-    container_name: 4Cows-DB
+    container_name: meadow-db
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: 4cows
       MYSQL_DATABASE: 4cows
@@ -61,21 +67,28 @@ services:
       - "3306:3306"
     volumes:
       - ./4cows-db:/var/lib/mysql
+    # Meadow startet erst, wenn die Datenbank Verbindungen annimmt.
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
-      - 4cows-network 
+      - meadow-network 
 
 ```
 
 ## Kuh-Abgleich
 
-4Cows übernimmt den Kuhbestand aus Lely Horizon. Dafür gibt es zwei Wege, von denen immer nur
-einer aktiv ist. Welcher, legt die Umgebungsvariable `CowSyncSource` am Dienst `4Cows` fest:
+Meadow übernimmt den Kuhbestand aus Lely Horizon. Dafür gibt es zwei Wege, von denen immer nur
+einer aktiv ist. Welcher, legt die Umgebungsvariable `CowSyncSource` am Dienst `meadow` fest:
 
 | | Horizon-Agent (Standard, empfohlen) | XLink |
 |---|---|---|
 | `CowSyncSource` | `HorizonAgent` | `XLink` |
-| Funktionsweise | Windows-Dienst auf dem Horizon-PC schickt den Bestand an 4Cows | 4Cows ruft die XLink-Weboberfläche ab |
-| Verbindung | Horizon-PC → 4Cows | 4Cows → XLink-Server |
+| Funktionsweise | Windows-Dienst auf dem Horizon-PC schickt den Bestand an Meadow | Meadow ruft die XLink-Weboberfläche ab |
+| Verbindung | Horizon-PC → Meadow | Meadow → XLink-Server |
 | Übernommen werden | Halsbandnummer, Ohrmarke, Abgang, Ort, Gruppe, Beschreibung | Halsbandnummer, Ohrmarke, Abgang |
 | Takt | alle 15 Minuten | beim Start, danach alle 24 Stunden |
 | Installation | Agent auf dem Horizon-PC | keine, nur Umgebungsvariablen |
@@ -85,14 +98,14 @@ Von Hand lässt sich der Abgleich in den Einstellungen bei den Kuh-Stammdaten ü
 Fehler zeigt der Dialog **Datenbank Informationen**.
 
 Die folgenden Variablen kommen in der Compose-Datei von oben unter `environment` des Dienstes
-`4Cows`. Danach `docker compose up -d` erneut ausführen. Wer stattdessen
+`meadow`. Danach `docker compose up -d` erneut ausführen. Wer stattdessen
 `deploy/docker-compose.yml` benutzt, trägt die Werte in die `.env` ein, siehe
 [deploy/README.md](deploy/README.md).
 
 ### Horizon-Agent
 
-Der Agent liest den Bestand direkt aus der Horizon-Datenbank und schickt ihn an 4Cows. Der
-Horizon-PC muss 4Cows dafür über das Netz erreichen, umgekehrt ist kein Zugriff nötig.
+Der Agent liest den Bestand direkt aus der Horizon-Datenbank und schickt ihn an Meadow. Der
+Horizon-PC muss Meadow dafür über das Netz erreichen, umgekehrt ist kein Zugriff nötig.
 
 1. Gemeinsamen Schlüssel erzeugen:
 
@@ -100,21 +113,21 @@ Horizon-PC muss 4Cows dafür über das Netz erreichen, umgekehrt ist kein Zugrif
    openssl rand -hex 32
    ```
 
-2. Schlüssel bei 4Cows eintragen:
+2. Schlüssel bei Meadow eintragen:
 
    ```yaml
    CowSyncSource: "HorizonAgent"
    HorizonAgent__ApiKey: "<Schlüssel>"
    ```
 
-   Ohne `HorizonAgent__ApiKey` nimmt 4Cows nichts vom Agenten an (Antwort `404`).
+   Ohne `HorizonAgent__ApiKey` nimmt Meadow nichts vom Agenten an (Antwort `404`).
 
 3. Auf dem Horizon-PC `Meadow.HorizonAgent-<version>-win-x64.zip` aus dem GitHub-Release
    entpacken und in der `appsettings.json` Adresse und Schlüssel eintragen:
 
    ```json
    "Meadow": {
-     "BaseUrl": "http://<4Cows-Server-IP>:5750/",
+     "BaseUrl": "http://<Meadow-Server-IP>:5750/",
      "ApiKey": "<Schlüssel>",
      "SnapshotIntervalMinutes": 15,
      "HeartbeatSeconds": 60
@@ -128,13 +141,13 @@ Voraussetzungen auf dem Horizon-PC (unter anderem der Nur-Lese-Benutzer in der
 Horizon-Datenbank), Updates und Fehlersuche stehen in
 [Meadow.HorizonAgent/README.md](Meadow.HorizonAgent/README.md).
 
-Zum Schutz lehnt 4Cows einen leeren Bestand ab, ebenso einen, bei dem mehr als die Hälfte der
+Zum Schutz lehnt Meadow einen leeren Bestand ab, ebenso einen, bei dem mehr als die Hälfte der
 aktiven Kühe abgehen würde (ab 10 aktiven Kühen).
 
 ### XLink
 
-Der ältere Weg: 4Cows liest die Berichtstabelle der XLink-Weboberfläche aus. Der Server, auf dem
-4Cows läuft, muss den XLink-Server dafür über HTTP erreichen.
+Der ältere Weg: Meadow liest die Berichtstabelle der XLink-Weboberfläche aus. Der Server, auf dem
+Meadow läuft, muss den XLink-Server dafür über HTTP erreichen.
 
 ```yaml
 CowSyncSource: "XLink"
@@ -150,7 +163,9 @@ XLinkID: "10672"
 | `XLinkSyncIntervalHours` | Optional. Abstand zwischen zwei Abgleichen in Stunden. Standard: `24`. |
 
 Kühe mit Ohrmarke, die im Bericht fehlen, werden als abgegangen markiert. Der Bericht muss also
-den **gesamten** Bestand enthalten. Die Schutzregeln des Horizon-Agenten gelten hier nicht.
+den **gesamten** Bestand enthalten. Liefert XLink gar keine Tiere oder würde mehr als die Hälfte
+der aktiven Kühe mit Ohrmarke abgehen (ab 10 solcher Kühe), bricht der Abgleich ab, ohne etwas
+zu ändern. Der Grund steht dann unter **Datenbank Informationen**.
 
 ## Demo-Modus
 
@@ -184,7 +199,7 @@ in keiner Auswahl mehr sichtbar.
 
 ## Claude anbinden (MCP)
 
-4Cows bringt einen MCP-Server (Model Context Protocol) mit, über den Claude
+Meadow bringt einen MCP-Server (Model Context Protocol) mit, über den Claude
 die Daten lesen sowie Behandlungen, Planungen, Kuh-Stammdaten, Basisdaten und
 Standardwerte anlegen oder ändern kann. Löschen ist über MCP absichtlich
 nicht möglich.
@@ -199,7 +214,7 @@ nicht möglich.
 | Umgebungsvariable | Bedeutung |
 |---|---|
 | `Mcp__Enabled` | `false` schaltet den MCP-Server ab (Standard: `true`). |
-| `Mcp__Token` | Optional. Ist er gesetzt, muss jede Anfrage `Authorization: Bearer <token>` tragen. Wird nirgends angezeigt. **Unbedingt setzen, wenn 4Cows außerhalb des Hof-Netzes erreichbar ist.** |
+| `Mcp__Token` | Optional. Ist er gesetzt, muss jede Anfrage `Authorization: Bearer <token>` tragen. Wird nirgends angezeigt. **Unbedingt setzen, wenn Meadow außerhalb des Hof-Netzes erreichbar ist.** |
 | `Mcp__PublicUrl` | Optional. Äußere Basisadresse (z. B. `https://meadow.example.de`), falls die automatisch erkannte Adresse hinter einem Proxy nicht stimmt. |
 
 ## Technologie
@@ -210,10 +225,6 @@ nicht möglich.
 
 ## Roadmap
 
-## Ideenspeicher
-- Anpassung der KPIs über eine Settings Seite
-- Weitere Einstellungen wie Standard-Werte für Klauenbehandlungen
-
 ## Lizenz
 
-MIT – siehe [LICENSE](LICENSE).
+Proprietär, alle Rechte vorbehalten – siehe [LICENSE](LICENSE).
