@@ -5,34 +5,26 @@ using Meadow.Shared.Services;
 namespace Meadow.Data.Services;
 
 /// <summary>
-/// Fuehrt den Horizon-Abgleich aus: plant ueber den <see cref="HorizonSyncPlanner"/> und
-/// schreibt das Ergebnis ueber den <see cref="IHorizonCowStore"/>. Haelt ausserdem den
-/// Zustand des Agenten (Lebenszeichen, Version, letzter Fehler) und das Flag
-/// "Abgleich angefordert", das der Agent beim naechsten Lebenszeichen abholt.
+/// Der Horizon-Abgleich: holt den Bestand ueber <see cref="IHorizonSource"/>, plant ueber den
+/// <see cref="HorizonSyncPlanner"/> und schreibt ueber den <see cref="IHorizonCowStore"/>.
 /// </summary>
 public sealed class HorizonSyncService : ICowSyncService
 {
-    /// <summary>So lange darf eine Anforderung auf einen Snapshot warten.</summary>
-    public static readonly TimeSpan SyncRequestTimeout = TimeSpan.FromMinutes(3);
-
-    public const string AgentNoAnswer = "Der Horizon-Agent hat nicht geantwortet.";
-
+    private readonly IHorizonSource _source;
     private readonly IHorizonCowStore _store;
     private readonly TimeProvider _time;
 
-    // Zwei Snapshots duerfen nicht gleichzeitig auf demselben Cache arbeiten.
+    // Zwei Abgleiche duerfen nicht gleichzeitig auf demselben Cache arbeiten.
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    private DateTimeOffset? _syncRequestedAt;
-    private bool _requestDelivered;
-
-    public HorizonSyncService(IHorizonCowStore store, TimeProvider time)
+    public HorizonSyncService(IHorizonSource source, IHorizonCowStore store, TimeProvider time)
     {
+        _source = source;
         _store = store;
         _time = time;
     }
 
-    public CowSyncSource Source => CowSyncSource.HorizonAgent;
+    public CowSyncSource Source => CowSyncSource.Horizon;
 
     /// <summary>Zeitpunkt des letzten Abgleichs, null vor dem ersten Lauf.</summary>
     public DateTimeOffset? LastSyncUtc { get; private set; }
@@ -42,16 +34,35 @@ public sealed class HorizonSyncService : ICowSyncService
     /// <summary>Begruendung des letzten fehlgeschlagenen oder abgelehnten Abgleichs.</summary>
     public string? LastSyncError { get; private set; }
 
-    public string? AgentVersion { get; private set; }
-
-    public string? AgentMachineName { get; private set; }
-
-    public DateTimeOffset? LastHeartbeatUtc { get; private set; }
-
     public int? LastSnapshotAnimalCount { get; private set; }
 
-    /// <summary>Was der Agent zuletzt als eigenen Fehler gemeldet hat.</summary>
-    public string? AgentLastError { get; private set; }
+    /// <summary>Auf dem Server nichts zu tun - die Felder stehen hier schon.</summary>
+    public Task LoadStatusAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task RefreshCowsAsync(CancellationToken cancellationToken = default) => SyncAsync(cancellationToken);
+
+    /// <summary>
+    /// Holen und uebernehmen. Wirft, wenn Horizon nicht lieferte oder die Schutzregel den
+    /// Bestand abgelehnt hat; der Grund steht dann auch in <see cref="LastSyncError"/>.
+    /// </summary>
+    public async Task<HorizonSyncResult> SyncAsync(CancellationToken cancellationToken = default)
+    {
+        HorizonSnapshot snapshot;
+        try
+        {
+            snapshot = await _source.ReadAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            LastSyncUtc = _time.GetUtcNow();
+            LastSyncSucceeded = false;
+            LastSyncError = ex.Message;
+            throw;
+        }
+
+        var result = await ApplySnapshotAsync(snapshot, cancellationToken);
+        return result.Accepted ? result : throw new HorizonSourceException(result.RejectedReason!);
+    }
 
     /// <summary>Wirft nur bei technischen Fehlern; Schutzregel -> Result mit RejectedReason.</summary>
     public async Task<HorizonSyncResult> ApplySnapshotAsync(HorizonSnapshot snapshot, CancellationToken cancellationToken = default)
@@ -77,11 +88,6 @@ public sealed class HorizonSyncService : ICowSyncService
 
     private async Task<HorizonSyncResult> ApplyCoreAsync(HorizonSnapshot snapshot, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(snapshot.AgentVersion))
-            AgentVersion = snapshot.AgentVersion;
-        if (!string.IsNullOrWhiteSpace(snapshot.MachineName))
-            AgentMachineName = snapshot.MachineName;
-
         await _store.GetAllDataAsync();
         var plan = HorizonSyncPlanner.Plan(_store.Cows.Values.ToList(), snapshot);
 
@@ -165,74 +171,10 @@ public sealed class HorizonSyncService : ICowSyncService
             : $"{failed} Kühe konnten nicht geschrieben werden."
               + (firstFailure is null ? "" : $" Erster Fehler – {firstFailure}");
 
-        // Der Snapshot beantwortet eine offene Anforderung.
-        _syncRequestedAt = null;
-        _requestDelivered = false;
-
         return result;
     }
 
     private Task<bool> ApplyAsync(string cowId, HorizonAnimal animal)
         => _store.ApplyHorizonAsync(cowId, animal.AnimalId, animal.CollarNumber, animal.EarTag,
             animal.IsGone, animal.Location, animal.Group, animal.Description);
-
-    /// <summary>Merkt das Lebenszeichen und liefert (und verbraucht) das Flag "angefordert".</summary>
-    public AgentHeartbeatResponse RecordHeartbeat(AgentHeartbeat heartbeat)
-    {
-        if (!string.IsNullOrWhiteSpace(heartbeat.AgentVersion))
-            AgentVersion = heartbeat.AgentVersion;
-        if (!string.IsNullOrWhiteSpace(heartbeat.MachineName))
-            AgentMachineName = heartbeat.MachineName;
-        AgentLastError = heartbeat.LastError;
-        LastHeartbeatUtc = _time.GetUtcNow();
-
-        // Nur das erste Lebenszeichen nach der Anforderung holt sie ab.
-        var requested = _syncRequestedAt is not null && !_requestDelivered;
-        if (requested)
-            _requestDelivered = true;
-
-        return new AgentHeartbeatResponse { SyncRequested = requested };
-    }
-
-    /// <summary>
-    /// Ueber die Naht angefordert: der Abgleich laeuft nicht hier, sondern
-    /// beim Agenten. Hier wird nur das Flag gesetzt, das er beim naechsten
-    /// Lebenszeichen abholt - deshalb ohne await.
-    /// </summary>
-    public Task RefreshCowsAsync(CancellationToken cancellationToken = default)
-    {
-        RequestSync();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>Auf dem Server nichts zu tun - die Felder stehen hier schon.</summary>
-    public Task LoadStatusAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    public void RequestSync()
-    {
-        _syncRequestedAt = _time.GetUtcNow();
-        _requestDelivered = false;
-    }
-
-    /// <summary>true, solange eine Anforderung noch nicht durch einen Snapshot beantwortet ist (max. 3 min).</summary>
-    public bool IsSyncPending
-    {
-        get
-        {
-            if (_syncRequestedAt is null)
-                return false;
-
-            var now = _time.GetUtcNow();
-            if (now - _syncRequestedAt.Value <= SyncRequestTimeout)
-                return true;
-
-            // Abgelaufen: der Agent hat geschwiegen, das merkt sich der Status.
-            _syncRequestedAt = null;
-            _requestDelivered = false;
-            LastSyncUtc = now;
-            LastSyncSucceeded = false;
-            LastSyncError = AgentNoAnswer;
-            return false;
-        }
-    }
 }

@@ -6,8 +6,8 @@ namespace Meadow.Data.Tests.BaseData;
 
 /// <summary>
 /// Die Ausfuehrung des Abgleichs. Geprueft wird, was wirklich geschrieben wird:
-/// ein abgelehnter Snapshot darf den Store nicht anfassen, und eine Anforderung
-/// darf nicht ewig haengen bleiben, wenn der Agent schweigt.
+/// ein abgelehnter Snapshot darf den Store nicht anfassen, und ein Fehlschlag muss
+/// mit Grund im Status stehen.
 /// </summary>
 public class HorizonSyncServiceTests
 {
@@ -16,8 +16,16 @@ public class HorizonSyncServiceTests
     {
         public DateTimeOffset Now { get; set; } = new(2026, 10, 22, 8, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Now;
-        public void Advance(TimeSpan by) => Now += by;
     }
+
+    private sealed class FakeHorizonSource(Func<HorizonSnapshot> read) : IHorizonSource
+    {
+        public Task<HorizonSnapshot> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(read());
+    }
+
+    private static HorizonSyncService Service(
+        IHorizonCowStore store, TimeProvider time, Func<HorizonSnapshot>? read = null)
+        => new(new FakeHorizonSource(read ?? (() => throw new InvalidOperationException("Nicht erwartet."))), store, time);
 
     private sealed class FakeHorizonCowStore : IHorizonCowStore
     {
@@ -100,9 +108,6 @@ public class HorizonSyncServiceTests
     private static HorizonSnapshot Snapshot(params HorizonAnimal[] animals)
         => new()
         {
-            AgentVersion = "1.0.0",
-            MachineName = "HORIZON-PC",
-            ReadAtUtc = new DateTimeOffset(2026, 10, 22, 7, 0, 0, TimeSpan.Zero),
             Animals = animals.ToList(),
         };
 
@@ -116,7 +121,7 @@ public class HorizonSyncServiceTests
         store.Seed(known, untagged, calf);
 
         var time = new ManualTimeProvider();
-        var service = new HorizonSyncService(store, time);
+        var service = Service(store, time);
 
         var result = await service.ApplySnapshotAsync(Snapshot(
             Animal("A1", 11, location: "Stall 2"),        // Update
@@ -140,8 +145,6 @@ public class HorizonSyncServiceTests
         Assert.Null(service.LastSyncError);
         Assert.Equal(time.Now, service.LastSyncUtc);
         Assert.Equal(4, service.LastSnapshotAnimalCount);
-        Assert.Equal("1.0.0", service.AgentVersion);
-        Assert.Equal("HORIZON-PC", service.AgentMachineName);
     }
 
     [Fact]
@@ -150,7 +153,7 @@ public class HorizonSyncServiceTests
         var store = new FakeHorizonCowStore();
         store.Seed(new Cow("1001", 11, false));
         var time = new ManualTimeProvider();
-        var service = new HorizonSyncService(store, time);
+        var service = Service(store, time);
 
         var result = await service.ApplySnapshotAsync(Snapshot());
 
@@ -163,65 +166,49 @@ public class HorizonSyncServiceTests
     }
 
     [Fact]
-    public void Heartbeat_delivers_a_requested_sync_exactly_once()
-    {
-        var service = new HorizonSyncService(new FakeHorizonCowStore(), new ManualTimeProvider());
-
-        Assert.False(service.RecordHeartbeat(new AgentHeartbeat()).SyncRequested);
-
-        service.RequestSync();
-        Assert.True(service.RecordHeartbeat(new AgentHeartbeat()).SyncRequested);
-        Assert.False(service.RecordHeartbeat(new AgentHeartbeat()).SyncRequested);
-        Assert.True(service.IsSyncPending);
-    }
-
-    [Fact]
-    public async Task Snapshot_clears_the_pending_request()
+    public async Task Sync_reads_the_source_and_reports_changes_only_when_there_are_any()
     {
         var store = new FakeHorizonCowStore();
         store.Seed(new Cow("1001", 11, false) { LelyAnimalId = "A1" });
-        var service = new HorizonSyncService(store, new ManualTimeProvider());
+        var location = "Stall 2";
+        var service = Service(store, new ManualTimeProvider(), () => Snapshot(Animal("A1", 11, location: location)));
 
-        service.RequestSync();
-        Assert.True(service.IsSyncPending);
+        Assert.True((await service.SyncAsync()).HasChanges);
+        Assert.True(service.LastSyncSucceeded);
 
-        await service.ApplySnapshotAsync(Snapshot(Animal("A1", 11, location: "Stall 2")));
-
-        Assert.False(service.IsSyncPending);
+        location = null!;
+        store.Calls.Clear();
+        Assert.False((await service.SyncAsync()).HasChanges);
+        Assert.Empty(store.Calls);
     }
 
     [Fact]
-    public void Pending_request_expires_after_three_minutes_with_error()
+    public async Task Unreachable_source_writes_nothing_and_records_the_reason()
     {
+        var store = new FakeHorizonCowStore();
+        store.Seed(new Cow("1001", 11, false));
         var time = new ManualTimeProvider();
-        var service = new HorizonSyncService(new FakeHorizonCowStore(), time);
+        var service = Service(store, time, () => throw new HorizonSourceException("Horizon-PC ist aus."));
 
-        service.RequestSync();
-        time.Advance(HorizonSyncService.SyncRequestTimeout + TimeSpan.FromSeconds(1));
+        await Assert.ThrowsAsync<HorizonSourceException>(() => service.RefreshCowsAsync());
 
-        Assert.False(service.IsSyncPending);
+        Assert.Empty(store.Calls);
         Assert.False(service.LastSyncSucceeded);
-        Assert.Equal(HorizonSyncService.AgentNoAnswer, service.LastSyncError);
+        Assert.Equal("Horizon-PC ist aus.", service.LastSyncError);
         Assert.Equal(time.Now, service.LastSyncUtc);
     }
 
     [Fact]
-    public void Heartbeat_records_agent_fields()
+    public async Task Rejected_snapshot_makes_the_sync_throw_with_the_reason()
     {
-        var time = new ManualTimeProvider();
-        var service = new HorizonSyncService(new FakeHorizonCowStore(), time);
+        var store = new FakeHorizonCowStore();
+        store.Seed(new Cow("1001", 11, false));
+        var service = Service(store, new ManualTimeProvider(), () => Snapshot());
 
-        service.RecordHeartbeat(new AgentHeartbeat
-        {
-            AgentVersion = "2.1.0",
-            MachineName = "HORIZON-PC",
-            LastError = "Keine Verbindung zur Horizon-DB.",
-        });
+        var error = await Assert.ThrowsAsync<HorizonSourceException>(() => service.SyncAsync());
 
-        Assert.Equal("2.1.0", service.AgentVersion);
-        Assert.Equal("HORIZON-PC", service.AgentMachineName);
-        Assert.Equal(time.Now, service.LastHeartbeatUtc);
-        Assert.Equal("Keine Verbindung zur Horizon-DB.", service.AgentLastError);
+        Assert.Equal(service.LastSyncError, error.Message);
+        Assert.Empty(store.Calls);
     }
 
     [Fact]
@@ -232,7 +219,7 @@ public class HorizonSyncServiceTests
             new Cow("1001", 11, false) { LelyAnimalId = "A1" },
             new Cow("1002", 12, false) { LelyAnimalId = "A2" });
         store.FailFor.Add("1001");
-        var service = new HorizonSyncService(store, new ManualTimeProvider());
+        var service = Service(store, new ManualTimeProvider());
 
         var result = await service.ApplySnapshotAsync(Snapshot(
             Animal("A1", 11, location: "Stall 2"),
@@ -254,7 +241,7 @@ public class HorizonSyncServiceTests
             new Cow("1002", 12, false) { LelyAnimalId = "A2" });
         store.FailFor.Add("1001");
         store.FailFor.Add("1002");
-        var service = new HorizonSyncService(store, new ManualTimeProvider());
+        var service = Service(store, new ManualTimeProvider());
 
         var result = await service.ApplySnapshotAsync(Snapshot(
             Animal("A1", 11, location: "Stall 2"),

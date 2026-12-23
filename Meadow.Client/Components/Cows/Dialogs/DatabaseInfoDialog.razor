@@ -34,17 +34,18 @@
         else
         {
             <div class="mw-kv">
-                <span>Horizon-Agent</span>
-                <span class="@AgentClass">@AgentStatus</span>
+                <span>Lely Horizon</span>
+                <span class="@HorizonClass">@HorizonStatus</span>
             </div>
             @if (!Demo.Enabled)
             {
-                <div class="mw-kv__sub">
-                    Version @(CowSync.AgentVersion ?? "—") · @(CowSync.AgentMachineName ?? "unbekannter Rechner")
-                </div>
-                @if (!string.IsNullOrWhiteSpace(AgentError))
+                @if (!string.IsNullOrWhiteSpace(HorizonUrl))
                 {
-                    <div class="mw-kv__sub">Letzter Fehler: @AgentError</div>
+                    <div class="mw-kv__sub">@HorizonUrl</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(CowSync.LastSyncError))
+                {
+                    <div class="mw-kv__sub">Letzter Fehler: @CowSync.LastSyncError</div>
                 }
             }
         }
@@ -112,25 +113,12 @@
         }
     }
 
-    /// <summary>
-    /// Ohne Lebenszeichen innerhalb dieser Spanne gilt der Agent als offline.
-    /// Sein Takt liegt deutlich darunter.
-    /// </summary>
-    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromMinutes(5);
+    private string? HorizonUrl => Configuration["Horizon:BaseUrl"];
 
-    private string? AgentError =>
-        string.IsNullOrWhiteSpace(CowSync.AgentLastError) ? CowSync.LastSyncError : CowSync.AgentLastError;
+    private string HorizonClass =>
+        Demo.Enabled || CowSync.LastSyncUtc is null || CowSync.LastSyncSucceeded ? "mw-kv__ok" : "mw-kv__bad";
 
-    private bool AgentOnline =>
-        CowSync.LastHeartbeatUtc is { } beat
-        && DateTimeOffset.UtcNow - beat <= HeartbeatTimeout;
-
-    private string AgentClass =>
-        Demo.Enabled || (AgentOnline && (CowSync.LastSyncUtc is null || CowSync.LastSyncSucceeded))
-            ? "mw-kv__ok"
-            : "mw-kv__bad";
-
-    private string AgentStatus
+    private string HorizonStatus
     {
         get
         {
@@ -140,14 +128,9 @@
                 return "im Demo-Modus deaktiviert";
             }
 
-            if (!AgentOnline)
-            {
-                return "Agent offline";
-            }
-
             if (CowSync.LastSyncUtc is null)
             {
-                return "verbunden · noch kein Snapshot";
+                return "noch kein Abgleich";
             }
 
             var when = CowSync.LastSyncUtc.Value.ToLocalTime().ToString("dd.MM. HH:mm");

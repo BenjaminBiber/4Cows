@@ -92,9 +92,12 @@ public static class InfrastructureEndpoints
                 ["XLinkUrl"] = XLinkUrl(),
                 ["XLinkSyncIntervalHours"] = XLinkIntervalRaw(),
 
+                // Nur die Adresse, nie der Schluessel: das hier liest jeder Browser.
+                ["Horizon:BaseUrl"] = configuration["Horizon:BaseUrl"] ?? "",
+
                 // Aus CowSyncOptions und nicht aus der Rohkonfiguration, aus
                 // demselben Grund wie bei Demo:Enabled: ein unbekannter Wert
-                // faellt beim Start auf HorizonAgent zurueck, und der Client
+                // faellt beim Start auf Horizon zurueck, und der Client
                 // soll erfahren, was GILT.
                 ["CowSyncSource"] = cowSync.Source.ToString(),
 

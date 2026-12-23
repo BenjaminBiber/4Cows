@@ -41,18 +41,12 @@
     private IReadOnlyList<MeadowColumn<Cow>> _columns = Array.Empty<MeadowColumn<Cow>>();
 
     /// <summary>
-    /// Welche Quelle gerade gilt. Offline bleibt der Standard HorizonAgent
+    /// Welche Quelle gerade gilt. Offline bleibt der Standard Horizon
     /// stehen - der Knopf funktioniert dann trotzdem.
     /// </summary>
     private string SourceLabel => CowSync.Source == CowSyncSource.XLink ? "XLink" : "Horizon";
 
-    /// <summary>
-    /// Waehrend des Laufs: Bei Horizon kann der Abgleich bis zu einer Minute
-    /// dauern, weil der Agent erst beim naechsten Lebenszeichen davon erfaehrt.
-    /// </summary>
-    private string RefreshLabel => _isRefreshing
-        ? (CowSync.Source == CowSyncSource.XLink ? "Aktualisiere…" : "Warte auf Horizon-Agent…")
-        : $"Von {SourceLabel} aktualisieren";
+    private string RefreshLabel => _isRefreshing ? "Aktualisiere…" : $"Von {SourceLabel} aktualisieren";
 
     protected override async Task OnInitializedAsync()
     {
