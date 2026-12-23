@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">So hängt alles zusammen</title>
+  <desc id="d">Meadow holt den Kuhbestand vom Programm Meadow.Horizon, das Lely Horizon liest. Meadow und seine Datenbank laufen auf dem eigenen Server. Bedient wird es im Browser oder über Claude.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#3F7D6C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+  <rect width="1000" height="330" rx="16" fill="#EAF2EE"/>
+  <rect x="368" y="28" width="292" height="274" rx="14" fill="none" stroke="#8DBBA8" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="390" y="60" font-size="17" fill="#2C5160">Eigener Server (Docker)</text>
+  <rect x="32" y="122" width="216" height="86" rx="12" fill="#fff" stroke="#3F7D6C" stroke-width="2"/>
+  <text x="140" y="160" font-size="20" font-weight="700" text-anchor="middle" fill="#0B2E3C">Meadow.Horizon</text>
+  <text x="140" y="186" font-size="16" text-anchor="middle" fill="#2C5160">liest Lely Horizon</text>
+  <rect x="394" y="82" width="240" height="104" rx="12" fill="#0B2E3C"/>
+  <text x="514" y="130" font-size="24" font-weight="700" text-anchor="middle" fill="#fff">Meadow</text>
+  <text x="514" y="158" font-size="16" text-anchor="middle" fill="#CFE3D9">App, API und MCP</text>
+  <g stroke="#0B2E3C" stroke-width="2.5" fill="#fff"><path d="M434 236v36c0 8 36 14 80 14s80-6 80-14v-36"/><ellipse cx="514" cy="236" rx="80" ry="14"/></g>
+  <text x="514" y="274" font-size="17" font-weight="700" text-anchor="middle" fill="#0B2E3C">MariaDB</text>
+  <rect x="780" y="50" width="188" height="86" rx="12" fill="#fff" stroke="#3F7D6C" stroke-width="2"/>
+  <text x="874" y="88" font-size="20" font-weight="700" text-anchor="middle" fill="#0B2E3C">Browser</text>
+  <text x="874" y="114" font-size="16" text-anchor="middle" fill="#2C5160">PC, Tablet, Handy</text>
+  <rect x="780" y="194" width="188" height="86" rx="12" fill="#fff" stroke="#3F7D6C" stroke-width="2"/>
+  <text x="874" y="232" font-size="20" font-weight="700" text-anchor="middle" fill="#0B2E3C">Claude</text>
+  <text x="874" y="258" font-size="16" text-anchor="middle" fill="#2C5160">liest und trägt ein</text>
+  <g fill="none" stroke="#3F7D6C" stroke-width="2.5" stroke-linecap="round">
+    <path d="M250 158H384" marker-end="url(#a)"/>
+    <path d="M514 190V218" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M642 116C714 116 706 93 770 93" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M642 152C722 152 698 237 770 237" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+  <g font-size="16" fill="#2C5160" text-anchor="middle"><text x="308" y="144">Bestand</text><text x="718" y="226" text-anchor="end">MCP</text></g>
+</svg>
