@@ -84,7 +84,6 @@ internal sealed record KpiValueResponse(int KpiId, string? Value);
 /// Source kommt als Zeichenkette an; den Weg zurueck in den Enum macht der
 /// JsonStringEnumConverter am Typ CowSyncSource selbst, damit beide Seiten
 /// denselben Vertrag haben, ohne dass hier Optionen gesetzt werden muessen.
-/// Die Agent-Felder sind nur bei CowSyncSource.HorizonAgent belegt.
 /// </summary>
 internal sealed record CowSyncStatusResponse(
     CowSyncSource Source,
@@ -93,8 +92,4 @@ internal sealed record CowSyncStatusResponse(
     string? LastSyncError,
     bool Running,
     bool Enabled,
-    string? AgentVersion,
-    string? AgentMachineName,
-    DateTimeOffset? LastHeartbeatUtc,
-    int? LastSnapshotAnimalCount,
-    string? AgentLastError);
+    int? LastSnapshotAnimalCount);

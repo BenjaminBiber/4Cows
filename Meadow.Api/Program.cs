@@ -50,18 +50,17 @@ var demoSettings = new DemoOptions(
                 && resetHour is >= 0 and <= 23
         ? resetHour
         : 3);
-// Woher die Kuehe kommen. Standard ist der Horizon-Agent; XLink ist der alte
-// Weg und bleibt nur noch ueber diesen Schalter erreichbar. Anders als bei
+// Woher die Kuehe kommen. Standard ist Horizon; XLink ist der alte Weg und
+// bleibt nur noch ueber diesen Schalter erreichbar. Anders als bei
 // Demo:Enabled ist ein unleserlicher Wert hier eine WARNUNG wert: wer
 // CowSyncSource setzt, meint etwas damit, und still auf den Standard zu
 // fallen hiesse, den XLink-Abgleich ohne Hinweis abzuschalten.
-var cowSyncSource = CowSyncSource.HorizonAgent;
 var cowSyncRaw = builder.Configuration["CowSyncSource"];
-if (!string.IsNullOrWhiteSpace(cowSyncRaw) && !Enum.TryParse(cowSyncRaw, ignoreCase: true, out cowSyncSource))
+var cowSyncSource = CowSyncOptions.ParseSource(cowSyncRaw) ?? CowSyncSource.Horizon;
+if (CowSyncOptions.ParseSource(cowSyncRaw) is null)
 {
-    cowSyncSource = CowSyncSource.HorizonAgent;
     LoggerService.LogWarning(typeof(Program),
-        "CowSyncSource = {@Value} ist unbekannt. Es gilt {@Fallback}.", cowSyncRaw, cowSyncSource.ToString());
+        "CowSyncSource = {@Value} ist unbekannt. Es gilt {@Fallback}.", cowSyncRaw ?? "", cowSyncSource.ToString());
 }
 
 // VAPID aus der Konfiguration. Gleiche Haltung wie DB_PORT/Demo:Enabled: fehlt
@@ -125,26 +124,30 @@ builder.Services.AddSingleton<ITreatmentPlanCancellationService, TreatmentPlanCa
 builder.Services.AddSingleton<KpiRowProvider>();
 builder.Services.AddSingleton<IKPIService, KPIService>();
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
-// Beide Quellen immer als konkrete Singletons - die Endpunkte nehmen sie
-// konkret entgegen, weil sie je Quelle etwas anderes koennen (TryStart beim
-// Runner, IsSyncPending beim Agenten). Nur ICowSyncService haengt am Schalter.
-builder.Services.AddSingleton(new CowSyncOptions(cowSyncSource));
+// Woher und wie oft. XLink holt HTML ueber viele Seiten und bleibt bei seinem
+// Tagestakt, Horizon wird direkt gelesen.
+builder.Services.AddSingleton(new CowSyncOptions(cowSyncSource, cowSyncSource == CowSyncSource.XLink
+    ? TimeSpan.FromHours(InfrastructureEndpoints.XLinkIntervalHours())
+    : CowSyncOptions.HorizonInterval));
 builder.Services.AddSingleton<XLinkService>();
 // Muss Singleton sein: er haelt das "laeuft gerade"-Flag, an dem ein zweiter
 // POST auf /api/cowsync/refresh seine 409 erkennt. Einer pro Anfrage wuesste
 // von keinem anderen Lauf.
-builder.Services.AddSingleton<XLinkRunner>();
+builder.Services.AddSingleton<CowSyncRunner>();
 
-// Der Horizon-Abgleich. Singleton, weil er den Agent-Status und die offene
-// Abgleichs-Anforderung zwischen den Anfragen haelt. Zeit als Dienst, damit
-// die Ablaufregel testbar bleibt.
+// Der Horizon-Abgleich. Singleton, weil er den Stand des letzten Laufs haelt.
+// Zeit als Dienst, damit er testbar bleibt. Die Adresse steht fest, deshalb
+// genuegt ein langlebiger HttpClient; der Bestand hat unter 1 MB, 50 MB sind
+// die Grenze gegen eine Gegenstelle, die nicht aufhoert zu senden.
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IHorizonSource>(new HorizonApiClient(
+    new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+    {
+        Timeout = TimeSpan.FromSeconds(60),
+        MaxResponseContentBufferSize = 50 * 1024 * 1024,
+    },
+    new HorizonApiOptions(builder.Configuration["Horizon:BaseUrl"], builder.Configuration["Horizon:ApiKey"])));
 builder.Services.AddSingleton<HorizonSyncService>();
-
-// Der Schluessel des Agenten. Einmal beim Start gelesen: ist er nicht gesetzt,
-// antworten /api/horizon/snapshot und /heartbeat mit 404, es gibt sie auf
-// dieser Instanz dann also gar nicht.
-builder.Services.AddSingleton(new HorizonAgentOptions(builder.Configuration["HorizonAgent:ApiKey"]));
 
 // Die Naht zeigt auf eine der beiden Instanzen von oben, nicht auf eine
 // dritte: zwei AddSingleton auf denselben Typ ergaeben zwei Zustaende, und der
@@ -167,10 +170,7 @@ builder.Services.AddSingleton<IPushSender, WebPushSender>();
 // (der Default ist eine Hof-LAN-Adresse) faerbt die Zeile im
 // Datenbank-Dialog rot.
 //
-// Bei CowSyncSource = HorizonAgent laeuft GAR KEINER: der Agent schickt den
-// Snapshot von sich aus an /api/horizon, es gibt auf dem Server nichts
-// abzuholen. Ein Takt hier liefe ins Leere - und zoege ueber XLinkService den
-// Scraper an, also genau die Quelle, die abgeschaltet sein soll.
+// Sonst laeuft der Takt fuer die Quelle, die CowSyncSource bestimmt.
 // Unbedingt registrieren, nicht nur im Demo-Betrieb. /api/config und
 // /api/cowsync/refresh nehmen DemoOptions als Parameter; fehlt die
 // Registrierung, haelt Minimal API den Parameter fuer einen Anfragerumpf und
@@ -185,7 +185,7 @@ if (demoSettings.Enabled)
 {
     builder.Services.AddHostedService<DemoResetBackgroundService>();
 }
-else if (cowSyncSource == CowSyncSource.XLink)
+else
 {
     builder.Services.AddHostedService<CowSyncBackgroundService>();
 }
@@ -280,7 +280,6 @@ api.MapMcpEndpoints(app, mcpOptions);
 
 
 api.MapCowSyncEndpoints();
-api.MapHorizonEndpoints();
 
 
 // Ein Tippfehler in einer API-Adresse muss als 404 zurueckkommen und NICHT als

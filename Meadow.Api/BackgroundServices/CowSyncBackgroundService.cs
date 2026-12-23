@@ -1,5 +1,4 @@
 using Meadow.Api.Infrastructure;
-using Meadow.Shared.Services;
 using Meadow.Data.Services;
 using Meadow.Data.Sql;
 using Microsoft.EntityFrameworkCore;
@@ -7,39 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Meadow.Api.BackgroundServices;
 
 /// <summary>
-/// Periodically fetches cow data from XLink (HTTP GET + Regex) and syncs it into the database.
-/// Replaces the former Selenium-based XLinkScraper service and its Hangfire "Cron.Daily" job.
+/// Der Takt des Kuh-Abgleichs: einmal beim Start, danach im Abstand aus CowSyncOptions.
+/// Der Lauf selbst - auch das Protokollieren und das Bump fuer offene Clients - gehoert
+/// CowSyncRunner, damit Takt und Knopfdruck sich nie in die Quere kommen.
 /// </summary>
-public class CowSyncBackgroundService : BackgroundService
+public class CowSyncBackgroundService(
+    CowSyncRunner runner, CowSyncOptions options, IDbContextFactory<DatabaseContext> contextFactory) : BackgroundService
 {
-    private readonly XLinkService _xLinkService;
-    private readonly IDbContextFactory<DatabaseContext> _contextFactory;
-
-    /// <summary>
-    /// RefreshCowsAsync SCHREIBT Kuhzeilen - Abgang, Halsbandwechsel,
-    /// Kalb-Befoerderung, Neuanlage. Der manuelle Weg ueber POST
-    /// /api/cowsync/refresh bumpt dafuer (XLinkRunner); nach einem
-    /// Hintergrundlauf gilt dieselbe Aussage, und ohne den Bump merkt ein
-    /// offener Tab von abgegangenen und neu angelegten Kuehen nichts.
-    /// </summary>
-    private readonly IDataVersion _dataVersion;
-    private readonly TimeSpan _interval;
-
-    public CowSyncBackgroundService(XLinkService xLinkService, IDbContextFactory<DatabaseContext> contextFactory,
-        IDataVersion dataVersion)
-    {
-        _xLinkService = xLinkService;
-        _contextFactory = contextFactory;
-        _dataVersion = dataVersion;
-        _interval = TimeSpan.FromHours(
-            double.TryParse(Environment.GetEnvironmentVariable("XLinkSyncIntervalHours"), out var hours) && hours > 0
-                ? hours
-                : 24);
-    }
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval);
+        using var timer = new PeriodicTimer(options.Interval);
         do
         {
             await SyncAsync(stoppingToken);
@@ -51,17 +27,14 @@ public class CowSyncBackgroundService : BackgroundService
     {
         try
         {
-            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-            var canConnect = await context.Database.CanConnectAsync(cancellationToken);
-            if (canConnect)
+            await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+            if (!await context.Database.CanConnectAsync(cancellationToken))
             {
-                await _xLinkService.RefreshCowsAsync(cancellationToken);
-                _dataVersion.Bump(DataScope.Cows);
+                LoggerService.LogWarning(typeof(CowSyncBackgroundService), "Database connection unavailable. Skipping cow sync.");
+                return;
             }
-            else
-            {
-                LoggerService.LogWarning(typeof(CowSyncBackgroundService), "Database connection unavailable. Skipping XLink sync.");
-            }
+
+            await runner.RunIfIdleAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -69,7 +42,7 @@ public class CowSyncBackgroundService : BackgroundService
         }
         catch (Exception e)
         {
-            LoggerService.LogError(typeof(CowSyncBackgroundService), "Error during XLink sync: {@Message}", e, e.Message);
+            LoggerService.LogError(typeof(CowSyncBackgroundService), "Error during cow sync: {@Message}", e, e.Message);
         }
     }
 }

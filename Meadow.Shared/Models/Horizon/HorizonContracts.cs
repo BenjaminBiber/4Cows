@@ -1,6 +1,6 @@
 namespace Meadow.Shared.Models.Horizon;
 
-/// <summary>Ein Tier aus Horizon, wie der Agent es liest.</summary>
+/// <summary>Ein Tier aus Horizon, wie Meadow.Horizon es liefert.</summary>
 public sealed class HorizonAnimal
 {
     public string AnimalId { get; set; } = "";
@@ -12,27 +12,13 @@ public sealed class HorizonAnimal
     public string? Description { get; set; }
 }
 
+/// <summary>Der ganze Bestand zu einem Zeitpunkt. Was darin fehlt, gibt es in Horizon nicht.</summary>
 public sealed class HorizonSnapshot
 {
-    public string AgentVersion { get; set; } = "";
-    public string MachineName { get; set; } = "";
-    public DateTimeOffset ReadAtUtc { get; set; }
     public List<HorizonAnimal> Animals { get; set; } = new();
 }
 
-public sealed class AgentHeartbeat
-{
-    public string AgentVersion { get; set; } = "";
-    public string MachineName { get; set; } = "";
-    public string? LastError { get; set; }
-}
-
-public sealed class AgentHeartbeatResponse
-{
-    public bool SyncRequested { get; set; }
-}
-
-/// <summary>Antwort auf POST /api/horizon/snapshot.</summary>
+/// <summary>Was ein Abgleich geaendert hat.</summary>
 public sealed class HorizonSyncResult
 {
     public int Created { get; set; }
@@ -45,4 +31,5 @@ public sealed class HorizonSyncResult
     /// <summary>Gesetzt, wenn die Schutzregel den Snapshot abgelehnt hat; dann wurde nichts geschrieben.</summary>
     public string? RejectedReason { get; set; }
     public bool Accepted => RejectedReason is null;
+    public bool HasChanges => Created + Updated + Linked + Promoted > 0;
 }

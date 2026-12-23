@@ -29,9 +29,7 @@ public class HttpCowSyncService : HttpServiceBase, ICowSyncService
     /// <summary>
     /// Obergrenze fuers Warten. Der XLink-Lauf wird serverseitig nach zehn
     /// Minuten selbst abgebrochen; eine Minute mehr, damit dieser Dienst den
-    /// Abbruch noch als Ergebnis sieht und nicht vorher selbst aufgibt. Eine
-    /// offene Anforderung an den Agenten laeuft nach drei Minuten ab und
-    /// endet damit deutlich frueher.
+    /// Abbruch noch als Ergebnis sieht und nicht vorher selbst aufgibt.
     /// </summary>
     private static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(11);
 
@@ -39,7 +37,7 @@ public class HttpCowSyncService : HttpServiceBase, ICowSyncService
     /// Was der Server als Quelle meldet. Bis zum ersten Status gilt der
     /// Standard des Servers - raten waere hier schlimmer als warten.
     /// </summary>
-    public CowSyncSource Source { get; private set; } = CowSyncSource.HorizonAgent;
+    public CowSyncSource Source { get; private set; } = CowSyncSource.Horizon;
 
     /// <summary>Zeitpunkt des letzten Abgleichs, null vor dem ersten Lauf.</summary>
     public DateTimeOffset? LastSyncUtc { get; private set; }
@@ -49,16 +47,7 @@ public class HttpCowSyncService : HttpServiceBase, ICowSyncService
     /// <summary>Fehlermeldung des letzten fehlgeschlagenen Abgleichs.</summary>
     public string? LastSyncError { get; private set; }
 
-    public string? AgentVersion { get; private set; }
-
-    public string? AgentMachineName { get; private set; }
-
-    public DateTimeOffset? LastHeartbeatUtc { get; private set; }
-
     public int? LastSnapshotAnimalCount { get; private set; }
-
-    /// <summary>Was der Agent zuletzt als eigenen Fehler gemeldet hat.</summary>
-    public string? AgentLastError { get; private set; }
 
     public HttpCowSyncService(HttpClient http, DatabaseStatusService databaseStatusService, ILogger<HttpCowSyncService> logger)
         : base(http, databaseStatusService, logger)
@@ -152,15 +141,11 @@ public class HttpCowSyncService : HttpServiceBase, ICowSyncService
         }
     }
 
-    /// <summary>Quelle und Agent-Felder aus einer Antwort uebernehmen.</summary>
+    /// <summary>Quelle und Tierzahl aus einer Antwort uebernehmen.</summary>
     private void Apply(CowSyncStatusResponse status)
     {
         Source = status.Source;
-        AgentVersion = status.AgentVersion;
-        AgentMachineName = status.AgentMachineName;
-        LastHeartbeatUtc = status.LastHeartbeatUtc;
         LastSnapshotAnimalCount = status.LastSnapshotAnimalCount;
-        AgentLastError = status.AgentLastError;
     }
 
     /// <summary>
